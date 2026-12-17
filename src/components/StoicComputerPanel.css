@@ -162,3 +162,7 @@
   box-shadow:0 6px 20px rgba(0,0,0,.4);
 }
 .scp-exit-takeover-btn:hover{background:#e0e0dd;}
+/* dock: Claude-style right canvas */
+.scp-dock-overlay{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;pointer-events:none!important;justify-content:flex-end!important;align-items:stretch!important}
+.scp-dock-overlay > div{pointer-events:auto}
+@media (min-width:900px){body.scp-docked #root{width:calc(100vw - min(460px, 40vw))!important;max-width:calc(100vw - min(460px, 40vw))!important;overflow:hidden!important;transform:translateZ(0)!important;transition:width .25s ease}}

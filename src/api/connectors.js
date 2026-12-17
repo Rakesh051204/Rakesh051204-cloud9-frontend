@@ -1,4 +1,4 @@
-﻿const API_BASE = 'http://localhost:3001';
+const API_BASE = 'http://localhost:3001';
 
 function getUserId() {
   let id = localStorage.getItem('stoic_user_id');
@@ -31,6 +31,11 @@ export const connectorsApi = {
   connectSlack() {
     const userId = getUserId();
     window.location.href = `${API_BASE}/api/connectors/slack/connect?userId=${encodeURIComponent(userId)}`;
+  },
+
+  connectGoogle() {
+    const userId = getUserId();
+    window.location.href = `${API_BASE}/api/connectors/google/connect?userId=${encodeURIComponent(userId)}`;
   },
 
   async disconnect(provider) {

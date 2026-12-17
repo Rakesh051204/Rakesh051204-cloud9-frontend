@@ -92,3 +92,8 @@ body {
 .chat-input-area button:disabled {
   opacity: 0.5;
 }
+/* answer-smooth */
+@keyframes answerFadeUp { from { opacity: 0; } to { opacity: 1; } }
+.answer-smooth > * { animation: answerFadeUp 0.35s ease-out both; }
+.answer-smooth p { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .answer-smooth > * { animation: none; } }

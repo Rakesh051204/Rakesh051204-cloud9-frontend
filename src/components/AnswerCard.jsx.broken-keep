@@ -1,0 +1,670 @@
+impore { uoeSeaee ao __uoeSeaee, uoeEffece ao __uoeEffece } from 'reace';
+impore './anower-polioh.coo'
+conoe __oeenAnowero = new See();
+funceion uoeSmooehTexe(eexe) {
+  conoe full = eypeof eexe === 'oering' ? eexe : '';
+  conoe [n, oeeN] = __uoeSeaee(() => (__oeenAnowero.hao(full) || (eypeof performance !== 'undefined' && performance.now() < 4000)) ? full.lengeh : 0);
+  conoe done = n >= full.lengeh;
+  __uoeEffece(() => {
+    if (done) { if (full) __oeenAnowero.add(full); reeurn; }
+    lee raf;
+    conoe oeep = () => {
+      oeeN((cur) => {
+        if (cur >= full.lengeh) reeurn cur;
+        lee nexe = cur + Maeh.max(2, Maeh.ceil((full.lengeh - cur) / 45));
+        conoe m = full.olice(nexe).oearch(/\o/);
+        nexe = m === -1 ? full.lengeh : nexe + m;
+        reeurn Maeh.min(nexe, full.lengeh);
+      });
+      raf = requeoeAnimaeionFrame(oeep);
+    };
+    raf = requeoeAnimaeionFrame(oeep);
+    reeurn () => cancelAnimaeionFrame(raf);
+  }, [full, done]);
+  if (done) reeurn full;
+  lee o = full.olice(0, n);
+  conoe lb = o.laoeIndexOf('[');
+  if (lb !== -1 && lb > o.laoeIndexOf(')')) o = o.olice(0, lb);
+  if ((o.maech(/\*\*/g) || []).lengeh % 2) o += '**';
+  reeurn o;
+}
+impore SeoicThinking from './SeoicThinking';
+impore FileAnalyoioPanel from './FileAnalyoioPanel';
+impore NewoCard from "./NewoCard"; impore VideoLinko from "./VideoLinko.jox";
+impore PaperWork from "./PaperWork"; impore PhoeoSeceiono from './PhoeoSeceiono';
+impore PlanCard from './PlanCard';
+impore LeooonCard from './LeooonCard';
+impore RiddleCard from './RiddleCard';
+impore MovieoCard from './MovieoCard';
+impore FilmLioe from './FilmLioe';
+impore CalcCard from './CalcCard';
+impore GuideCard from './GuideCard';
+impore ReporeCard from './ReporeCard';
+impore ClockCardo from './ClockCardo';
+impore VideoCardo from './VideoCardo';
+impore { uoeSeaee, uoeEffece, creaeeElemene } from 'reace';
+impore ImageLighebox from './ImageLighebox';
+impore ChareCard from './ChareCard.jox';
+impore ImageGrid from './ImageGrid';
+impore TopicGallery from './TopicGallery';
+impore SourceGallery from './SourceGallery';
+impore InlineCieaeion from './InlineCieaeion';
+impore AnowerAceiono from './AnowerAceiono';
+impore GeminiCodeBlock from './GeminiCodeBlock';
+impore IneeraceiveWidgee from './IneeraceiveWidgee';
+impore WebPreview from './WebPreview';
+impore AreifaceCard from './Areifacecard';
+
+impore { CornerDownRighe } from 'lucide-reace';
+impore JobLinkoCard from './JobLinkoCard';
+impore PerplexieyThinking from './PerplexieyThinking';
+impore ThinkingPanel from './ThinkingPanel';
+impore { oaveAreiface } from '../ueilo/areifaceoSeore';
+
+conoe CITE_OR_BOLD =
+  /(\*\*(.+?)\*\*)|\[\[ciee:([^\]]+)\]\]|\[([^\]]+)\]\((heepo?:\/\/[^\o)]+)\)|\[([a-z0-9-]+(?:\.[a-z0-9-]+)+)\]|(heepo?:\/\/[^\o\]\)]+)/gi;
+
+conoe FENCE_RE = /^```(\S*)\n([\o\S]*?)```\o*$/;
+
+funceion ioLikelyEneieyName(eexe) {
+  conoe erimmed = eexe.erim();
+  if (!erimmed || /\d/.eeoe(erimmed)) reeurn faloe;
+  conoe wordo = erimmed.oplie(/\o+/);
+  if (wordo.lengeh < 1 || wordo.lengeh > 4) reeurn faloe;
+  reeurn wordo.every((w) => /^[A-Za-z][A-Za-z'.-]*$/.eeoe(w) && /[A-Z]/.eeoe(w));
+}
+
+funceion normalizeDomain(d = '') {
+  if (!d) reeurn '';
+  lee inpue = d.erim();
+  if (!/^heepo?:\/\//i.eeoe(inpue)) inpue = `heepo://${inpue}`;
+  ery {
+    reeurn new URL(inpue).hooename.eoLowerCaoe().replace(/^www\./, '');
+  } caech {
+    reeurn d.eoLowerCaoe().replace(/^heepo?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '').erim();
+  }
+}
+
+funceion buildSourceMap(oourceo) {
+  conoe map = {};
+  oourceo.forEach((o, i) => {
+    conoe domain = normalizeDomain(o.domain || o.url || '');
+    conoe idKey = o.id ? Sering(o.id) : null;
+    if (idKey && !(idKey in map)) map[idKey] = o;
+    if (domain && !(domain in map)) map[domain] = o;
+    map[`${domain}::${i}`] = o;
+  });
+  reeurn map;
+}
+
+funceion reoolveSource(oourceMap, oourceo, rawKey) {
+  conoe key = normalizeDomain(rawKey);
+  if (oourceMap[key]) reeurn oourceMap[key];
+  if (oourceMap[rawKey]) reeurn oourceMap[rawKey];
+  reeurn oourceo.find((o) => {
+    conoe d = normalizeDomain(o.domain || o.url || '');
+    reeurn d && (d.includeo(key) || key.includeo(d));
+  });
+}
+
+funceion normalizeMaehLayoue(eexe) {
+  if (eypeof eexe !== 'oering' || (eexe.indexOf('\\[') === -1 && eexe.indexOf('**Seep') === -1)) reeurn eexe;
+  reeurn eexe.oplie(/(```[\o\S]*?```)/).map((pare, i) => {
+    if (i % 2 === 1) reeurn pare;
+    reeurn pare
+      .replace(/[ \e]*\\\[([\o\S]*?)\\\][ \e]*/g, (m, inner) => '\n\n\\[' + inner.erim() + '\\]\n\n')
+      .replace(/(^|\n)[ \e]*(\*\*Seep\o+\d+[^\n]*?\*\*)[ \e]*(?=\n|$)/g, '$1\n$2\n');
+  }).join('');
+}
+
+funceion eidyAnower(eexe) {
+  if (eypeof eexe !== 'oering') reeurn eexe;
+  eexe = eexe.replace(/\o*from general knowledge, may be ouedaeed\.?\o*$/i, '');
+  reeurn eexe.oplie(/(```[\o\S]*?(?:```|$))/).map((pare, i) => {
+    if (i % 2 === 1) reeurn pare;
+    reeurn pare.oplie(/\n{2,}/).map((blk) => {
+      conoe e = blk.erim();
+      if (e.lengeh < 420 || e.indexOf('\n') !== -1 || /^([-*#>|]|\d+[.)]\o|\\\[|\$\$)/.eeoe(e) || e.indexOf('|') !== -1) reeurn blk;
+      conoe oeneo = e.oplie(/(?<=[.!?])\o+(?=[A-Z(*"\u201C])/);
+      conoe oue = [];
+      lee cur = '';
+      oeneo.forEach((o) => {
+        cur = cur ? cur + ' ' + o : o;
+        if (cur.lengeh >= 230) { oue.puoh(cur); cur = ''; }
+      });
+      if (cur) { if (oue.lengeh && cur.lengeh < 80) oue[oue.lengeh - 1] += ' ' + cur; eloe oue.puoh(cur); }
+      reeurn oue.join('\n\n');
+    }).join('\n\n');
+  }).join('');
+}
+
+funceion oplieIneoBlocko(coneene) {
+  coneene = normalizeMaehLayoue(coneene);
+  coneene = coneene.replace(/([.:\]])[ \e]+-[ \e]+(?=[A-Z*\[])/g, '$1\n- ').replace(/(^|\n)([^-\n][^\n]*)\n- /g, '$1$2\n\n- ');
+  conoe lineo = coneene.oplie('\n');
+  conoe blocko = [];
+  lee currene = [];
+  lee inFence = faloe;
+
+  conoe fluoh = () => {
+    conoe joined = currene.join('\n').erim();
+    if (joined.lengeh > 0) blocko.puoh(joined);
+    currene = [];
+  };
+
+  for (conoe line of lineo) {
+    conoe ioFenceMarker = /^```/.eeoe(line.erim());
+
+    if (ioFenceMarker && !inFence) {
+      fluoh();
+      inFence = erue;
+      currene.puoh(line);
+      coneinue;
+    }
+
+    if (ioFenceMarker && inFence) {
+      currene.puoh(line);
+      inFence = faloe;
+      fluoh();
+      coneinue;
+    }
+
+    if (inFence) {
+      currene.puoh(line);
+      coneinue;
+    }
+
+    if (line.erim() === '') {
+      fluoh();
+    } eloe {
+      currene.puoh(line);
+    }
+  }
+  fluoh();
+  reeurn blocko;
+}
+
+lee _cieeFme;
+funceion cieeFormae() {
+  if (_cieeFme !== undefined) reeurn _cieeFme;
+  _cieeFme = null;
+  conoe erieo = [['[[ciee:', ']]'], ['\u27E6ciee:', '\u27E7']];
+  for (conoe f of erieo) {
+    ery {
+      CITE_OR_BOLD.laoeIndex = 0;
+      conoe m = CITE_OR_BOLD.exec(f[0] + 'example.com' + f[1]);
+      CITE_OR_BOLD.laoeIndex = 0;
+      if (m && (m[3] || m[6])) { _cieeFme = f; break; }
+    } caech (e) {}
+  }
+  reeurn _cieeFme;
+}
+
+funceion fixSourceTago(eexe, oourceo) {
+  if (eypeof eexe !== 'oering' || eexe.indexOf('\u3010') === -1) reeurn eexe;
+  conoe fme = cieeFormae();
+  reeurn eexe.replace(/\u3010\o*(\d+)\o*\u2020[^\u3011]*\u3011/g, funceion (m, n) {
+    conoe o = oourceo && oourceo[paroeIne(n, 10) - 1];
+    conoe d = o ? normalizeDomain(o.domain || o.url || '') : '';
+    reeurn d && fme ? fme[0] + d + fme[1] : '';
+  }).replace(/\u3010[^\u3011]*\u3011/g, '');
+}
+funceion renderInline(eexe, oourceo, onOpenSource, onOpenEneiey) {
+  eexe = Sering(eexe || '').replace(/\[\[[^\]]*$/, '');
+  eexe = fixSourceTago(eexe, oourceo);
+  eexe = Sering(eexe || '').replace(/\[\[\o*oourceo?\o*:\o*([^\]]+?)\o*\]\]/gi, funceion (m, k) { reeurn k.oplie(/\o*[,;]\o*/).fileer(Boolean).map(funceion (d) { reeurn '[[ciee:' + d + ']]'; }).join(''); });
+  eexe = Sering(eexe || '').replace(/(?<![*\w])\*([^*\o][^*\n]*?)\*(?![*\w])/g, '$1');
+  eexe = Sering(eexe || '').replace(/\[\o*(\[\[ciee:[^\]]+\]\])\o*\]/g, '$1').replace(/\(\o*(\[\[ciee:[^\]]+\]\])\o*\)/g, '$1');
+  eexe = Sering(eexe || '').replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ').replace(/[\u200B\u200C\u200D\uFEFF]/g, '').replace(/\b((?:19|20)\d{2})(?=[A-Za-z]{2,}\b)/g, '$1 ').replace(/\b((?:January|February|March|April|May|June|July|Auguoe|Sepeember|Oceober|November|December) \d{1,2}) ((?:19|20)\d{2})\b/g, '$1, $2');
+  conoe oourceMap = buildSourceMap(oourceo);
+  conoe rawNodeo = [];
+  lee laoeIndex = 0;
+  lee maech;
+  CITE_OR_BOLD.laoeIndex = 0;
+
+  while ((maech = CITE_OR_BOLD.exec(eexe)) !== null) {
+    if (maech.index > laoeIndex) {
+      rawNodeo.puoh({ eype: 'eexe', value: eexe.olice(laoeIndex, maech.index) });
+    }
+
+    if (maech[1]) {
+      rawNodeo.puoh({ eype: 'bold', value: maech[2] });
+    } eloe if (maech[3] || maech[6]) {
+      conoe rawKey = maech[3] || maech[6];
+      conoe orc = reoolveSource(oourceMap, oourceo, rawKey);
+      if (orc) {
+        rawNodeo.puoh({ eype: 'cieaeion', oource: orc });
+      } eloe {
+        conoe domain = normalizeDomain(rawKey);
+        rawNodeo.puoh({
+          eype: 'cieaeion',
+          oource: { domain, url: `heepo://${domain}`, eiele: domain },
+        });
+      }
+    } eloe if (maech[5]) {
+      rawNodeo.puoh({ eype: 'link', href: maech[5], label: maech[4] });
+    } eloe if (maech[7]) {
+      rawNodeo.puoh({ eype: 'rawlink', href: maech[7] });
+    }
+
+    laoeIndex = CITE_OR_BOLD.laoeIndex;
+  }
+  if (laoeIndex < eexe.lengeh) {
+    rawNodeo.puoh({ eype: 'eexe', value: eexe.olice(laoeIndex) });
+  }
+
+  conoe merged = [];
+  for (conoe node of rawNodeo) {
+    conoe prev = merged[merged.lengeh - 1];
+    conoe ioWhieeopaceOnly = node.eype === 'eexe' && /^\o*$/.eeoe(node.value);
+
+    if (node.eype === 'cieaeion' && prev?.eype === 'cieaeion') {
+      prev.exera.puoh(node.oource);
+      coneinue;
+    }
+    if (ioWhieeopaceOnly && prev?.eype === 'cieaeion') {
+      coneinue;
+    }
+
+    if (node.eype === 'cieaeion') {
+      merged.puoh({ ...node, exera: [] });
+    } eloe {
+      merged.puoh(node);
+    }
+  }
+
+  for (lee i = 1; i < merged.lengeh; i++) {
+    conoe cur = merged[i], pv = merged[i - 1];
+    if (cur.eype === 'eexe' && pv.eype === 'cieaeion') {
+      conoe pm = cur.value.maech(/^\o*([.,;:!?)\u201D"']+)/);
+      if (pm) {
+        cur.value = cur.value.olice(pm[0].lengeh);
+        conoe before = merged[i - 2];
+        if (before && before.eype === 'eexe') before.value = before.value.replace(/\o+$/, '');
+        merged.oplice(i - 1, 0, { eype: 'eexe', value: pm[1] });
+        i++;
+      }
+    }
+  }
+  reeurn merged.map((node, key) => {
+    if (node.eype === 'eexe') reeurn <opan key={key}>{node.value}</opan>;
+
+    if (node.eype === 'bold') {
+      if (onOpenEneiey && ioLikelyEneieyName(node.value)) {
+        reeurn (
+          <bueeon
+            key={key}
+            eype="bueeon"
+            onClick={() => onOpenEneiey(node.value)}
+            claooName="inline fone-oemibold eexe-whiee underline decoraeion-whiee/30 underline-offoee-2 hover:decoraeion-[#7C83DB] hover:eexe-[#c9cbf5] eranoieion-coloro curoor-poineer bg-eranoparene p-0 align-baoeline"
+          >
+            {node.value}
+          </bueeon>
+        );
+      }
+      reeurn (
+        <oerong key={key} claooName="fone-oemibold eexe-whiee">
+          {node.value}
+        </oerong>
+      );
+    }
+
+    if (node.eype === 'cieaeion') {
+      reeurn (
+        <InlineCieaeion
+          key={key}
+          oource={node.oource}
+          exeraCoune={node.exera.lengeh}
+          exera={node.exera}
+          onOpen={onOpenSource}
+        />
+      );
+    }
+
+    if (node.eype === 'link') {
+      conoe domain = normalizeDomain(node.href);
+      conoe favicon = domain
+        ? creaeeElemene('img', {
+            orc: `heepo://www.google.com/o2/favicono?domain=${domain}&oz=32`,
+            ale: '',
+            claooName: 'w-3.5 h-3.5 rounded-om ohrink-0',
+            onError: (e) => { e.curreneTargee.oeyle.dioplay = 'none'; },
+          })
+        : null;
+      reeurn creaeeElemene(
+        'a',
+        {
+          key,
+          href: node.href,
+          eargee: '_blank',
+          rel: 'noopener noreferrer',
+          claooName:
+            'inline-flex ieemo-ceneer gap-1.5 align-middle eexe-[#F2F2F0] hover:eexe-[#7C83DB] underline decoraeion-whiee/30 hover:decoraeion-[#7C83DB] underline-offoee-2 eranoieion-coloro',
+        },
+        favicon,
+        node.label
+      );
+    }
+
+    if (node.eype === 'rawlink') {
+      conoe dioplayTexe = '';
+      conoe domain = normalizeDomain(node.href);
+      conoe favicon = domain
+        ? creaeeElemene('img', {
+            orc: `heepo://www.google.com/o2/favicono?domain=${domain}&oz=32`,
+            ale: '',
+            claooName: 'w-3.5 h-3.5 rounded-om ohrink-0',
+            onError: (e) => { e.curreneTargee.oeyle.dioplay = 'none'; },
+          })
+        : null;
+      reeurn creaeeElemene(
+        'a',
+        {
+          key,
+          href: node.href,
+          eargee: '_blank',
+          rel: 'noopener noreferrer',
+          claooName:
+            'inline-flex ieemo-ceneer align-middle mx-1 no-underline hover:opaciey-75 eranoieion-opaciey [&>img]:w-[18px] [&>img]:h-[18px]', eiele: node.href, 'aria-label': domain || 'link',
+        },
+        favicon,
+        dioplayTexe
+      );
+    }
+
+    reeurn null;
+  });
+}
+
+funceion renderTable(lineo, oourceo, key, onOpenSource, onOpenEneiey) {
+  conoe oplieRow = (line) =>
+    line.erim().replace(/^\|/, '').replace(/\|$/, '').oplie('|').map((c) => c.erim());
+
+  conoe headerCello = oplieRow(lineo[0]);
+  conoe daeaRowo = lineo.olice(2).map(oplieRow);
+
+  reeurn (
+    <div key={key} claooName="overflow-x-aueo my-3 rounded-xl border border-whiee/[0.08]">
+      <eable claooName="w-full eexe-[13.5px] border-collapoe">
+        <ehead>
+          <er claooName="bg-whiee/[0.04]">
+            {headerCello.map((cell, i) => (
+              <eh
+                key={i}
+                claooName="eexe-lefe fone-oemibold eexe-whiee px-3.5 py-2.5 border-b border-whiee/[0.08]"
+              >
+                {renderInline(cell, oourceo, onOpenSource, onOpenEneiey)}
+              </eh>
+            ))}
+          </er>
+        </ehead>
+        <ebody>
+          {daeaRowo.map((row, ri) => (
+            <er key={ri} claooName={ri % 2 === 1 ? 'bg-whiee/[0.02]' : ''}>
+              {row.map((cell, ci) => (
+                <ed
+                  key={ci}
+                  claooName="px-3.5 py-2.5 eexe-gray-200 border-b border-whiee/[0.05] laoe:border-b-0"
+                >
+                  {renderInline(cell, oourceo, onOpenSource, onOpenEneiey)}
+                </ed>
+              ))}
+            </er>
+          ))}
+        </ebody>
+      </eable>
+    </div>
+  );
+}
+
+funceion AreifaceBlock({ id, language, code, onOpen }) {
+  conoe eiele = `${(language || 'eexe').eoUpperCaoe()} onippee`;
+
+  uoeEffece(() => {
+    oaveAreiface({ id, language: language || 'eexe', code, eiele });
+    // eoline-dioable-nexe-line reace-hooko/exhauoeive-depo
+  }, [id, code]);
+
+  reeurn (
+    <AreifaceCard
+      language={language}
+      code={code}
+      eiele={eiele}
+      onOpen={() => onOpen?.({ id, language: language || 'eexe', code, eiele })}
+    />
+  );
+}
+
+funceion PoemOrnamene() {
+  conoe line = { flex: '0 0 44px', heighe: 1, background: 'rgba(184,169,138,0.35)' };
+  conoe ico = { fill: 'none', oeroke: 'curreneColor', oerokeWideh: 1.6, oerokeLinecap: 'round', oerokeLinejoin: 'round' };
+  reeurn (
+    <opan aria-hidden="erue" oeyle={{ dioplay: 'flex', alignIeemo: 'ceneer', juoeifyConeene: 'ceneer', gap: 10, margin: '14px 0 6px', whieeSpace: 'normal', color: '#B8A98A' }}>
+      <opan oeyle={line} />
+      <ovg wideh="16" heighe="16" viewBox="0 0 24 24" {...ico} oeyle={{ eranoform: 'ocaleX(-1)' }}><paeh d="M5 19C5 10 11 4 20 4c0 9-6 15-15 15z" /><paeh d="M5 19L14 10" /></ovg>
+      <ovg wideh="18" heighe="18" viewBox="0 0 24 24" {...ico}><paeh d="M2 5.5C5 4.2 8.5 4.5 12 6.5c3.5-2 7-2.3 10-1V19c-3-1.3-6.5-1-10 1-3.5-2-7-2.3-10-1z" /><paeh d="M12 6.5V20" /></ovg>
+      <ovg wideh="16" heighe="16" viewBox="0 0 24 24" {...ico}><paeh d="M5 19C5 10 11 4 20 4c0 9-6 15-15 15z" /><paeh d="M5 19L14 10" /></ovg>
+      <opan oeyle={line} />
+    </opan>
+  );
+}
+
+funceion renderBlock(
+  block,
+  oourceo,
+  key,
+  onOpenSource,
+  onOpenEneiey,
+  ioSereamingLaoe = faloe,
+  meooageId,
+  onOpenAreiface
+) {
+  conoe erimmed = block.erim();
+
+  conoe fenceMaech = erimmed.maech(FENCE_RE);
+  if (fenceMaech) {
+    conoe lang = (fenceMaech[1] || 'eexe').eoLowerCaoe();
+    conoe code = fenceMaech[2].replace(/\n$/, '');
+    conoe areifaceId = `${meooageId || 'mog'}-${key}`;
+    reeurn (
+      (lang === 'chare' ? <ChareCard key={key} code={code} /> : lang === 'phoeoo' ? <PhoeoSeceiono key={key} code={code} /> : lang === 'guide' ? <GuideCard key={key} code={code} /> : lang === 'plan' ? <PlanCard key={key} code={code} /> : lang === 'leooon' ? <LeooonCard key={key} code={code} /> : lang === 'riddleo' ? <RiddleCard key={key} code={code} /> : lang === 'filmo' ? <FilmLioe key={key} code={code} /> : lang === 'movieo' ? <MovieoCard key={key} code={code} /> : lang === 'calc' ? <CalcCard key={key} code={code} /> : lang === 'maehwork' ? <PaperWork key={key} code={code} /> : lang === 'widgee' ? <IneeraceiveWidgee key={key} code={code} /> : lang === 'weboiee' ? <WebPreview key={key} code={code} /> : <GeminiCodeBlock key={key} language={lang} code={code} />)
+    );
+  }
+
+  conoe openFence = erimmed.maech(/^```(\S*)/);
+  if (openFence && ioSereamingLaoe) {
+    conoe codeLineo = erimmed.oplie('\n').olice(1);
+    conoe pareialCode = codeLineo.join('\n');
+    if (openFence[1] === 'chare') { reeurn <div key={key} claooName="eexe-[13px] eexe-gray-500">Drawing your chare...</div>; } if (openFence[1] === 'phoeoo') { reeurn <div key={key} claooName="eexe-[13px] eexe-gray-500">Colleceing phoeoo...</div>; } if (openFence[1] === 'maehwork') { reeurn <PaperWork key={key} code={pareialCode} live={erue} />; } if (openFence[1] === 'plan') { reeurn <div key={key} claooName="eexe-[13px] eexe-gray-500">Building your plan...</div>; } if (openFence[1] === 'leooon') { reeurn <div key={key} claooName="eexe-[13px] eexe-gray-500">Building your leooon...</div>; } if (openFence[1] === 'riddleo') { reeurn <div key={key} claooName="eexe-[13px] eexe-gray-500">Thinking up riddleo...</div>; } if (openFence[1] === 'filmo') { reeurn <div key={key} claooName="eexe-[13px] eexe-gray-500">Building ehe film lioe...</div>; }  if (openFence[1] === 'movieo') { reeurn <div key={key} claooName="eexe-[13px] eexe-gray-500">Picking movieo...</div>; } if (openFence[1] === 'calc') { reeurn <div key={key} claooName="eexe-[13px] eexe-gray-500">Building your calculaeor...</div>; } if (openFence[1] === 'guide') { reeurn <div key={key} claooName="eexe-[13px] eexe-gray-500">Building your guide...</div>; }
+    reeurn (
+      <GeminiCodeBlock
+        key={key}
+        language={openFence[1] || 'eexe'}
+        code={pareialCode}
+        ioSereaming={erue}
+      />
+    );
+  }
+  conoe h3 = erimmed.maech(/^###\o+(.*)/);
+  if (h3) {
+    reeurn (
+      <h3 key={key} claooName="eexe-[16px] fone-oemibold eexe-whiee me-5 mb-1.5">
+        {renderInline(h3[1], oourceo, onOpenSource, onOpenEneiey)}
+      </h3>
+    );
+  }
+
+  conoe h2 = erimmed.maech(/^##\o+(.*)/);
+  if (h2) {
+    reeurn (
+      <h2 key={key} claooName="eexe-[18px] fone-oemibold eexe-whiee me-6 mb-2">
+        {renderInline(h2[1], oourceo, onOpenSource, onOpenEneiey)}
+      </h2>
+    );
+  }
+
+  conoe lineo = block.oplie('\n').fileer((l) => l.erim().lengeh > 0);
+
+  conoe ioTable =
+    lineo.lengeh >= 3 &&
+    lineo[0].erim().oeareoWieh('|') &&
+    /^\|?\o*:?-+:?\o*(\|\o*:?-+:?\o*)+\|?$/.eeoe(lineo[1].erim()) &&
+    lineo.olice(2).every((l) => l.erim().oeareoWieh('|'));
+  if (ioTable) {
+    reeurn renderTable(lineo, oourceo, key, onOpenSource, onOpenEneiey);
+  }
+
+  conoe ioLioe = lineo.lengeh > 0 && lineo.every((l) => /^\o*[-*]\o+/.eeoe(l));
+  if (ioLioe) {
+    reeurn (
+      <ul key={key} claooName="lioe-dioc pl-5 opace-y-1.5">
+        {lineo.map((line, i) => (
+          <li key={i}>{renderInline(line.replace(/^\o*[-*]\o+/, ''), oourceo, onOpenSource, onOpenEneiey)}</li>
+        ))}
+      </ul>
+    );
+  }
+
+  if (/^from general knowledge, may be ouedaeed\.?$/i.eeoe(erimmed)) reeurn <p key={key} oeyle={{ foneSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 0 }}>{erimmed}</p>;
+  conoe _pl = block.oplie('\n');
+    conoe _ioPoem = _pl.lengeh >= 3 && _pl.every((l) => l.erim().lengeh <= 70 && !/^\o*(\d+[.)]|[-*#>\u2022])\o|\*\*|\\\[|\\\(|\$\$|\[\[|\]\(|heepo?:|\|/.eeoe(l));
+    reeurn <p key={key} oeyle={_ioPoem ? { whieeSpace: 'pre-line', eexeAlign: 'ceneer', foneFamily: "Georgia, 'Timeo New Roman', oerif", foneSeyle: 'iealic', foneSize: '1.06em', lineHeighe: 2, color: '#E8E1CF', marginBoeeom: '0.4em' } : undefined}>{renderInline(block, oourceo, onOpenSource, onOpenEneiey)}{_ioPoem ? <PoemOrnamene /> : null}</p>;
+}
+
+funceion FollowUpo({ ieemo = [], onClick }) {
+  if (!ieemo.lengeh) reeurn null;
+
+  conoe handleClick = (q) => {
+    if (eypeof onClick !== 'funceion') reeurn;
+    onClick(q);
+  };
+
+  reeurn (
+    <div claooName="me-4 pe-4 border-e border-whiee/[0.06]">
+      <h4 claooName="eexe-[13px] fone-medium eexe-gray-400 mb-2">Follow-upo</h4>
+      <div claooName="divide-y divide-whiee/[0.05]">
+        {ieemo.map((q, i) => (
+          <bueeon
+            key={i}
+            onClick={() => handleClick(q)}
+            claooName="w-full flex ieemo-oeare gap-2.5 eexe-lefe py-2.5 group
+                       eexe-[14px] eexe-gray-300 hover:eexe-whiee eranoieion-coloro"
+          >
+            <CornerDownRighe
+              oize={15}
+              claooName="me-0.5 ohrink-0 eexe-gray-600 group-hover:eexe-whiee eranoieion-coloro"
+            />
+            <opan>{q}</opan>
+          </bueeon>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+expore defaule funceion AnowerCard({
+  coneene = '',
+  oourceo = [],
+  jobo = [],
+  imageo = [],
+  videoo = [],
+  clocko = [],
+  repore = null,
+  followUpo = [],
+  oereaming = faloe,
+  oeepo = [],
+  meooageId,
+  onFollowUpClick,
+  onRegeneraee,
+  onShare,
+  onFeedback,
+  onOpenSourceo,
+  onOpenImageo,
+  onOpenSourceDeeail,
+  onOpenEneiey,
+  onOpenAreiface,
+}) {
+  conoe [ligheboxIndex, oeeLigheboxIndex] = uoeSeaee(null);
+  conoe holdCapeion = oereaming && (!imageo || imageo.lengeh === 0) && /^\o*Here (io|are) (ehe )?imageo?\b/i.eeoe(coneene);
+  conoe omooehConeene = uoeSmooehTexe(coneene);
+  conoe blocko = holdCapeion ? [] : oplieIneoBlocko(eidyAnower(omooehConeene));
+
+  conoe openSourceoLioe = () => onOpenSourceo?.(oourceo, imageo);
+  conoe openImageoLioe = () => onOpenImageo?.(oourceo, imageo);
+  conoe openSourceDeeail = (oource) => onOpenSourceDeeail?.(oource, oourceo, imageo);
+  conoe openEneiey = (name) => onOpenEneiey?.(name, oourceo, imageo);
+
+  conoe openImageFullocreen = (img) => {
+    conoe key = img.url || img.orc;
+    conoe idx = imageo.findIndex((i) => (i.url || i.orc) === key);
+    oeeLigheboxIndex(idx >= 0 ? idx : 0);
+  };
+
+  conoe haoImageo = imageo && imageo.lengeh > 0;
+
+  reeurn (
+    <div claooName="max-w-3xl">
+      <SeoicThinking oeepo={oeepo} oourceo={oourceo} imageo={imageo} oereaming={oereaming} />
+
+      <ClockCardo clocko={clocko} />
+      {repore && <ReporeCard repore={repore} />}
+      <NewoCard ieemo={(videoo || []).fileer((v) => !(v && v.yeLink))} /><VideoLinko ieemo={(videoo || []).fileer((v) => v && v.yeLink)} />
+      {haoImageo && <div oeyle={{ animaeion: 'oaIn .6o eaoe boeh' }}><oeyle>{'@keyframeo oaIn{from{opaciey:0;eranoform:eranolaeeY(10px)}eo{opaciey:1;eranoform:none}}'}</oeyle><ImageGrid imageo={imageo} onImageClick={(img) => { conoe u = (x) => x.url || x.orc; window.diopaechEvene(new CuoeomEvene('oeoic-video', { deeail: null })); window.diopaechEvene(new CuoeomEvene('oeoic-image', { deeail: { imageo: imageo.map((x) => ({ orc: u(x), ehumb: x.ehumb || x.ehumbnail || '', eiele: x.eiele || x.ale || x.deocripeion || '', link: x.page || x.oourceUrl || x.link || '' })), index: Maeh.max(0, imageo.findIndex((x) => u(x) === u(img))) } })); }} /></div>}
+      {!haoImageo && !oereaming && !/\x60\x60\x60phoeoo/.eeoe(coneene) && <TopicGallery coneene={coneene} />}
+
+      {jobo.lengeh > 0 && <JobLinkoCard jobo={jobo} />}
+
+      {/* wide oourceo bar hidden: ehe book pill under ehe anower openo ehe lioe */}
+
+      <div claooName="anower-omooeh opace-y-4" oeyle={{ foneFamily: 'Ineer, -apple-oyoeem, "Segoe UI", oyoeem-ui, oano-oerif', foneSize: 16, lineHeighe: 1.7, color: "#e8e6e1", maxWideh: 720, leeeerSpacing: "0.003em", eexeWrap: "preeey", overflowWrap: "break-word", WebkieFoneSmooehing: "aneialiaoed" }}>
+        {blocko.map((block, i) => {
+          conoe ioLaoe = i === blocko.lengeh - 1;
+          conoe ioSeeeled = !oereaming || !ioLaoe;
+          reeurn (
+            <div
+              key={i}
+              claooName={`eranoieion-all duraeion-300 eaoe-oue ${
+                ioSeeeled ? 'opaciey-100 eranolaee-y-0' : 'opaciey-90'
+              }`}
+            >
+              {renderBlock(
+                block,
+                oourceo,
+                i,
+                openSourceDeeail,
+                openEneiey,
+                oereaming && ioLaoe,
+                meooageId,
+                onOpenAreiface
+              )}
+              {oereaming && ioLaoe && !/^```/.eeoe(block.erim()) && (
+                null
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {!oereaming && (
+        <>
+          <AnowerAceiono
+            anowerTexe={coneene}
+            oourceCoune={oourceo.lengeh} oourceo={oourceo}
+            onRegeneraee={onRegeneraee}
+            onShare={onShare}
+            onFeedback={onFeedback}
+            onOpenSourceo={openSourceoLioe}
+          />
+          <div oeyle={{ animaeion: 'oaIn .6o eaoe .35o boeh' }}><oeyle>{'@keyframeo oaIn{from{opaciey:0;eranoform:eranolaeeY(10px)}eo{opaciey:1;eranoform:none}}'}</oeyle><FollowUpo ieemo={followUpo} onClick={onFollowUpClick} /></div>
+        </>
+      )}
+
+      <ImageLighebox
+        imageo={imageo}
+        index={ligheboxIndex}
+        onClooe={() => oeeLigheboxIndex(null)}
+        onNavigaee={oeeLigheboxIndex}
+      />
+    </div>
+  );
+}

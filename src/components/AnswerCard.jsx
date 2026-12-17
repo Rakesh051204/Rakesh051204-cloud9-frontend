@@ -1,10 +1,57 @@
-import PaperWork from "./PaperWork";
+import { openMenu } from './GeminiMenu'
+import { tableItems } from './exportTools'
+import ImageGridSwitch from './ImageGridSwitch'
+import { useState as __useState, useEffect as __useEffect } from 'react';
+import './answer-polish.css'
+const __seenAnswers = new Set();
+function useSmoothText(text) {
+  const full = typeof text === 'string' ? text : '';
+  const [n, setN] = __useState(() => (__seenAnswers.has(full) || (typeof performance !== 'undefined' && performance.now() < 4000)) ? full.length : 0);
+  const done = n >= full.length;
+  __useEffect(() => {
+    if (done) { if (full) __seenAnswers.add(full); return; }
+    let raf;
+    const step = () => {
+      setN((cur) => {
+        if (cur >= full.length) return cur;
+        let next = cur + Math.max(2, Math.ceil((full.length - cur) / 45));
+        const m = full.slice(next).search(/\s/);
+        next = m === -1 ? full.length : next + m;
+        return Math.min(next, full.length);
+      });
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [full, done]);
+  if (done) return full;
+  let s = full.slice(0, n);
+  const lb = s.lastIndexOf('[');
+  if (lb !== -1 && lb > s.lastIndexOf(')')) s = s.slice(0, lb);
+  if ((s.match(/\*\*/g) || []).length % 2) s += '**';
+  return s;
+}
+import StoicThinking from './StoicThinking';
+import FileAnalysisPanel from './FileAnalysisPanel';
+import NewsCard from "./NewsCard"; import VideoLinks from "./VideoLinks.jsx";
+import PaperWork from "./PaperWork"; import PhotoSections from './PhotoSections';
+import PlanCard from './PlanCard';
+import LessonCard from './LessonCard';
+import RiddleCard from './RiddleCard';
+import MoviesCard from './MoviesCard';
+import MusicCard from './MusicCard';
+import MusicCardGem from './MusicCardGem';
+import FilmList from './FilmList';
+import CalcCard from './CalcCard';
+import GuideCard from './GuideCard';
 import ReportCard from './ReportCard';
 import ClockCards from './ClockCards';
 import VideoCards from './VideoCards';
 import { useState, useEffect, createElement } from 'react';
 import ImageLightbox from './ImageLightbox';
+import ChartCard from './ChartCard.jsx';
 import ImageGrid from './ImageGrid';
+import TopicGallery from './TopicGallery';
 import SourceGallery from './SourceGallery';
 import InlineCitation from './InlineCitation';
 import AnswerActions from './AnswerActions';
@@ -15,11 +62,12 @@ import ArtifactCard from './Artifactcard';
 
 import { CornerDownRight } from 'lucide-react';
 import JobLinksCard from './JobLinksCard';
+import PerplexityThinking from './PerplexityThinking';
 import ThinkingPanel from './ThinkingPanel';
 import { saveArtifact } from '../utils/artifactsStore';
 
 const CITE_OR_BOLD =
-  /(\*\*(.+?)\*\*)|\[\[cite:([^\]]+)\]\]|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\[([a-z0-9-]+(?:\.[a-z0-9-]+)+)\]|(https?:\/\/[^\s\]\)]+)/gi;
+  /(\*\*(.+?)\*\*)|\[\[cite:([^\]]+)\]\]|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\[([a-z0-9-]+(?:\.[a-z0-9-]+)+)\]|(https?:\/\/[^\s\]\)]+)|`([^`\n]+)`/gi;
 
 const FENCE_RE = /^```(\S*)\n([\s\S]*?)```\s*$/;
 
@@ -74,8 +122,30 @@ function normalizeMathLayout(text) {
   }).join('');
 }
 
+function tidyAnswer(text) {
+  if (typeof text !== 'string') return text;
+  text = text.replace(/\s*from general knowledge, may be outdated\.?\s*$/i, '');
+  return text.split(/(```[\s\S]*?(?:```|$))/).map((part, i) => {
+    if (i % 2 === 1) return part;
+    return part.split(/\n{2,}/).map((blk) => {
+      const t = blk.trim();
+      if (t.length < 420 || t.indexOf('\n') !== -1 || /^([-*#>|]|\d+[.)]\s|\\\[|\$\$)/.test(t) || t.indexOf('|') !== -1) return blk;
+      const sents = t.split(/(?<=[.!?])\s+(?=[A-Z(*"\u201C])/);
+      const out = [];
+      let cur = '';
+      sents.forEach((s) => {
+        cur = cur ? cur + ' ' + s : s;
+        if (cur.length >= 230) { out.push(cur); cur = ''; }
+      });
+      if (cur) { if (out.length && cur.length < 80) out[out.length - 1] += ' ' + cur; else out.push(cur); }
+      return out.join('\n\n');
+    }).join('\n\n');
+  }).join('');
+}
+
 function splitIntoBlocks(content) {
   content = normalizeMathLayout(content);
+  content = content.replace(/([.:\]])[ \t]+-[ \t]+(?=[A-Z*\[])/g, '$1\n- ').replace(/(^|\n)([^-\n][^\n]*)\n- /g, '$1$2\n\n- ');
   const lines = content.split('\n');
   const blocks = [];
   let current = [];
@@ -109,7 +179,10 @@ function splitIntoBlocks(content) {
       continue;
     }
 
-    if (line.trim() === '') {
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+      flush();
+      blocks.push('---');
+    } else if (line.trim() === '') {
       flush();
     } else {
       current.push(line);
@@ -119,7 +192,39 @@ function splitIntoBlocks(content) {
   return blocks;
 }
 
+let _citeFmt;
+function citeFormat() {
+  if (_citeFmt !== undefined) return _citeFmt;
+  _citeFmt = null;
+  const tries = [['[[cite:', ']]'], ['\u27E6cite:', '\u27E7']];
+  for (const f of tries) {
+    try {
+      CITE_OR_BOLD.lastIndex = 0;
+      const m = CITE_OR_BOLD.exec(f[0] + 'example.com' + f[1]);
+      CITE_OR_BOLD.lastIndex = 0;
+      if (m && (m[3] || m[6])) { _citeFmt = f; break; }
+    } catch (e) {}
+  }
+  return _citeFmt;
+}
+
+function fixSourceTags(text, sources) {
+  if (typeof text !== 'string' || text.indexOf('\u3010') === -1) return text;
+  const fmt = citeFormat();
+  return text.replace(/\u3010\s*(\d+)\s*\u2020[^\u3011]*\u3011/g, function (m, n) {
+    const s = sources && sources[parseInt(n, 10) - 1];
+    const d = s ? normalizeDomain(s.domain || s.url || '') : '';
+    return d && fmt ? fmt[0] + d + fmt[1] : '';
+  }).replace(/\u3010[^\u3011]*\u3011/g, '');
+}
 function renderInline(text, sources, onOpenSource, onOpenEntity) {
+  text = String(text || '').replace(/\[\[[^\]]*$/, '');
+text = String(text || '').replace(/\[\[?\s*\d+\s*\]\(\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}[^)\s]*)\s*\)\]?/gi, function (m, d) { return '[[cite:' + String(d).replace(/^www\./, '').replace(/[\/?#].*$/, '') + ']]'; });
+  text = fixSourceTags(text, sources); text = String(text || "").replace(/\[\[\s*sources?\s*:\s*([^\]]+)\]\]/gi, function (m, l) { return l.split(/[,;]/).map(function (d) { return "[[cite:" + d.trim() + "]]"; }).join(""); });
+  text = String(text || '').replace(/\[\[\s*sources?\s*:\s*([^\]]+?)\s*\]\]/gi, function (m, k) { return k.split(/\s*[,;]\s*/).filter(Boolean).map(function (d) { return '[[cite:' + d + ']]'; }).join(''); });
+  text = String(text || '').replace(/(?<![*\w])\*([^*\s][^*\n]*?)\*(?![*\w])/g, '$1');
+  text = String(text || '').replace(/\[\s*(\[\[cite:[^\]]+\]\])\s*\]/g, '$1').replace(/\(\s*(\[\[cite:[^\]]+\]\])\s*\)/g, '$1');
+  text = String(text || '').replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ').replace(/[\u200B\u200C\u200D\uFEFF]/g, '').replace(/\b((?:19|20)\d{2})(?=[A-Za-z]{2,}\b)/g, '$1 ').replace(/\b((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}) ((?:19|20)\d{2})\b/g, '$1, $2');
   const sourceMap = buildSourceMap(sources);
   const rawNodes = [];
   let lastIndex = 0;
@@ -149,6 +254,8 @@ function renderInline(text, sources, onOpenSource, onOpenEntity) {
       rawNodes.push({ type: 'link', href: match[5], label: match[4] });
     } else if (match[7]) {
       rawNodes.push({ type: 'rawlink', href: match[7] });
+    } else if (match[8]) {
+      rawNodes.push({ type: 'code', value: match[8] });
     }
 
     lastIndex = CITE_OR_BOLD.lastIndex;
@@ -177,17 +284,38 @@ function renderInline(text, sources, onOpenSource, onOpenEntity) {
     }
   }
 
+  for (let i = 1; i < merged.length; i++) {
+    const cur = merged[i], pv = merged[i - 1];
+    if (cur.type === 'text' && pv.type === 'citation') {
+      const pm = cur.value.match(/^\s*([.,;:!?)\u201D"']+)/);
+      if (pm) {
+        cur.value = cur.value.slice(pm[0].length);
+        const before = merged[i - 2];
+        if (before && before.type === 'text') before.value = before.value.replace(/\s+$/, '');
+        merged.splice(i - 1, 0, { type: 'text', value: pm[1] });
+        i++;
+      }
+    }
+  }
   return merged.map((node, key) => {
     if (node.type === 'text') return <span key={key}>{node.value}</span>;
+    
 
+    if (node.type === 'bold' && String(node.value).indexOf('`') !== -1) {
+      return (
+        <strong key={key} className="font-semibold text-white">
+          {String(node.value).split(/`([^`\n]+)`/g).map((part, pi) => (pi % 2 === 1 ? <code key={pi} style={{ background: 'rgba(255,255,255,0.1)', borderRadius: 6, padding: '1px 6px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: '0.88em', color: '#f2f2f0' }}>{part}</code> : <span key={pi}>{part}</span>))}
+        </strong>
+      );
+    }
     if (node.type === 'bold') {
-      if (onOpenEntity && isLikelyEntityName(node.value)) {
+      if (onOpenEntity && /\s/.test(String(node.value).trim()) && isLikelyEntityName(node.value)) {
         return (
           <button
             key={key}
             type="button"
             onClick={() => onOpenEntity(node.value)}
-            className="inline font-semibold text-white underline decoration-white/30 underline-offset-2 hover:decoration-[#7C83DB] hover:text-[#c9cbf5] transition-colors cursor-pointer bg-transparent p-0 align-baseline"
+            className="inline font-semibold text-white no-underline hover:underline hover:decoration-[#7C83DB] underline-offset-2 hover:text-[#c9cbf5] transition-colors cursor-pointer bg-transparent p-0 align-baseline"
           >
             {node.value}
           </button>
@@ -206,6 +334,7 @@ function renderInline(text, sources, onOpenSource, onOpenEntity) {
           key={key}
           source={node.source}
           extraCount={node.extra.length}
+          extra={node.extra}
           onOpen={onOpenSource}
         />
       );
@@ -229,7 +358,7 @@ function renderInline(text, sources, onOpenSource, onOpenEntity) {
           target: '_blank',
           rel: 'noopener noreferrer',
           className:
-            'inline-flex items-center gap-1.5 align-middle text-[#F2F2F0] hover:text-[#7C83DB] underline decoration-white/30 hover:decoration-[#7C83DB] underline-offset-2 transition-colors',
+            'inline-flex items-center gap-1.5 align-middle text-[#6EA8FE] hover:text-[#9CC2FF] underline decoration-[#6EA8FE]/40 hover:decoration-[#9CC2FF] underline-offset-2 transition-colors',
         },
         favicon,
         node.label
@@ -237,7 +366,7 @@ function renderInline(text, sources, onOpenSource, onOpenEntity) {
     }
 
     if (node.type === 'rawlink') {
-      const displayText = '';
+      let displayText = String(node.href || '').replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''); if (displayText.length > 60) displayText = displayText.slice(0, 57) + '...';
       const domain = normalizeDomain(node.href);
       const favicon = domain
         ? createElement('img', {
@@ -255,7 +384,7 @@ function renderInline(text, sources, onOpenSource, onOpenEntity) {
           target: '_blank',
           rel: 'noopener noreferrer',
           className:
-            'inline-flex items-center align-middle mx-1 no-underline hover:opacity-75 transition-opacity [&>img]:w-[18px] [&>img]:h-[18px]', title: node.href, 'aria-label': domain || 'link',
+            'inline-flex items-center gap-1.5 align-middle text-[#6EA8FE] hover:text-[#9CC2FF] underline decoration-[#6EA8FE]/40 hover:decoration-[#9CC2FF] underline-offset-2 transition-colors', title: node.href, 'aria-label': domain || 'link',
         },
         favicon,
         displayText
@@ -266,6 +395,19 @@ function renderInline(text, sources, onOpenSource, onOpenEntity) {
   });
 }
 
+function TableMore() {
+  return (
+    <button
+      type="button"
+      aria-label="More options"
+      title="More options"
+      onClick={(e) => { const b = e.currentTarget; const tbl = b.parentElement && b.parentElement.querySelector('table'); if (tbl) openMenu(b, tableItems(tbl, 'Stoic table'), { side: 'right', width: 260 }); }}
+      style={{ marginTop: 8, width: 36, height: 36, borderRadius: 999, border: 0, background: 'rgba(128,128,128,0.16)', cursor: 'pointer', color: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+    </button>
+  );
+}
 function renderTable(lines, sources, key, onOpenSource, onOpenEntity) {
   const splitRow = (line) =>
     line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
@@ -274,7 +416,7 @@ function renderTable(lines, sources, key, onOpenSource, onOpenEntity) {
   const dataRows = lines.slice(2).map(splitRow);
 
   return (
-    <div key={key} className="overflow-x-auto my-3 rounded-xl border border-white/[0.08]">
+    <div key={key} className="my-3"><div className="overflow-x-auto rounded-xl border border-white/[0.08]">
       <table className="w-full text-[13.5px] border-collapse">
         <thead>
           <tr className="bg-white/[0.04]">
@@ -303,6 +445,8 @@ function renderTable(lines, sources, key, onOpenSource, onOpenEntity) {
           ))}
         </tbody>
       </table>
+    </div>
+    <TableMore />
     </div>
   );
 }
@@ -357,7 +501,7 @@ function renderBlock(
     const code = fenceMatch[2].replace(/\n$/, '');
     const artifactId = `${messageId || 'msg'}-${key}`;
     return (
-      (lang === 'mathwork' ? <PaperWork key={key} code={code} /> : lang === 'widget' ? <InteractiveWidget key={key} code={code} /> : lang === 'website' ? <WebPreview key={key} code={code} /> : <GeminiCodeBlock key={key} language={lang} code={code} />)
+      (lang === 'chart' ? <ChartCard key={key} code={code} /> : lang === 'photos' ? <PhotoSections key={key} code={code} /> : lang === 'music' ? <MusicCardGem key={key} data={(() => { try { return JSON.parse(code) } catch (e) { return null } })()} /> : lang === 'guide' ? <GuideCard key={key} code={code} /> : lang === 'plan' ? <PlanCard key={key} code={code} /> : lang === 'lesson' ? <LessonCard key={key} code={code} /> : lang === 'riddles' ? <RiddleCard key={key} code={code} /> : lang === 'films' ? <FilmList key={key} code={code} /> : lang === 'movies' ? <MoviesCard key={key} code={code} /> : lang === 'calc' ? <CalcCard key={key} code={code} /> : lang === 'mathwork' ? <PaperWork key={key} code={code} /> : lang === 'widget' ? <InteractiveWidget key={key} code={code} /> : lang === 'website' ? <WebPreview key={key} code={code} /> : <GeminiCodeBlock key={key} language={lang} code={code} />)
     );
   }
 
@@ -365,7 +509,7 @@ function renderBlock(
   if (openFence && isStreamingLast) {
     const codeLines = trimmed.split('\n').slice(1);
     const partialCode = codeLines.join('\n');
-    if (openFence[1] === 'mathwork') { return <PaperWork key={key} code={partialCode} live={true} />; }
+    if (openFence[1] === 'chart') { return <div key={key} className="text-[13px] text-gray-500">Drawing your chart...</div>; } if (openFence[1] === 'photos') { return <div key={key} className="text-[13px] text-gray-500">Collecting photos...</div>; } if (openFence[1] === 'mathwork') { return <PaperWork key={key} code={partialCode} live={true} />; } if (openFence[1] === 'plan') { return <div key={key} className="text-[13px] text-gray-500">Building your plan...</div>; } if (openFence[1] === 'lesson') { return <div key={key} className="text-[13px] text-gray-500">Building your lesson...</div>; } if (openFence[1] === 'riddles') { return <div key={key} className="text-[13px] text-gray-500">Thinking up riddles...</div>; } if (openFence[1] === 'films') { return <div key={key} className="text-[13px] text-gray-500">Building the film list...</div>; }  if (openFence[1] === 'movies') { return <div key={key} className="text-[13px] text-gray-500">Picking movies...</div>; } if (openFence[1] === 'calc') { return <div key={key} className="text-[13px] text-gray-500">Building your calculator...</div>; } if (openFence[1] === 'guide') { return <div key={key} className="text-[13px] text-gray-500">Building your guide...</div>; }
     return (
       <GeminiCodeBlock
         key={key}
@@ -375,6 +519,7 @@ function renderBlock(
       />
     );
   }
+  if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) { return <hr key={key} style={{ border: 0, borderTop: '1px solid rgba(255,255,255,0.16)', margin: '4px 0' }} />; }
   const h3 = trimmed.match(/^###\s+(.*)/);
   if (h3) {
     return (
@@ -415,42 +560,59 @@ function renderBlock(
     );
   }
 
+  if (/^from general knowledge, may be outdated\.?$/i.test(trimmed)) return <p key={key} style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 0 }}>{trimmed}</p>;
   const _pl = block.split('\n');
     const _isPoem = _pl.length >= 3 && _pl.every((l) => l.trim().length <= 70 && !/^\s*(\d+[.)]|[-*#>\u2022])\s|\*\*|\\\[|\\\(|\$\$|\[\[|\]\(|https?:|\|/.test(l));
     return <p key={key} style={_isPoem ? { whiteSpace: 'pre-line', textAlign: 'center', fontFamily: "Georgia, 'Times New Roman', serif", fontStyle: 'italic', fontSize: '1.06em', lineHeight: 2, color: '#E8E1CF', marginBottom: '0.4em' } : undefined}>{renderInline(block, sources, onOpenSource, onOpenEntity)}{_isPoem ? <PoemOrnament /> : null}</p>;
 }
 
-function FollowUps({ items = [], onClick }) {
-  if (!items.length) return null;
+function gemTopic2(text) {
+  try {
+    const s = String(text || '').slice(0, 900);
+    const out = [];
+    const re = /\*\*([^*\n]{2,40})\*\*/g;
+    let m;
+    while ((m = re.exec(s)) && out.length < 2) {
+      if (/:\s*$/.test(m[1])) continue;
+      const w = m[1].trim().replace(/[.,]+$/, '');
+      if (!w || w.split(/\s+/).length > 5 || /^\d/.test(w)) continue;
+      if (!out.some((x) => x.toLowerCase() === w.toLowerCase())) out.push(w);
+    }
+    return out.join(' and ');
+  } catch (e) { return ''; }
+}
 
-  const handleClick = (q) => {
-    if (typeof onClick !== 'function') return;
-    onClick(q);
-  };
-
+const FU_FONT = '"Google Sans","Google Sans Text","DM Sans",Inter,system-ui,sans-serif';
+const FU_TITLE = { 'font-family': FU_FONT, 'font-size': '20px', 'font-weight': '400', 'line-height': '1.35', 'margin': '0 0 16px', 'letter-spacing': 'normal' };
+const FU_CARD = { 'font-family': FU_FONT, 'background': 'rgba(128,128,128,0.30)', 'border': '0', 'border-radius': '24px', 'padding': '20px 22px 16px', 'min-height': '108px', 'font-size': '15.5px', 'font-weight': '400', 'line-height': '1.45', 'letter-spacing': 'normal' };
+const fuImp = (el, o) => { if (el) for (const k in o) el.style.setProperty(k, o[k], 'important'); }; // FU_IMP
+function FollowUps({ items = [], onClick, topic = '' }) {
+  if (!items || !items.length) return null;
+  const go = (q) => { if (typeof onClick === 'function') onClick(q); };
+  const css = `@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&display=swap');
+.fu3, .fu3 * { font-family: "Google Sans", "Google Sans Text", "DM Sans", Inter, system-ui, sans-serif !important; letter-spacing: normal !important; word-spacing: normal !important; font-kerning: normal !important; }
+.fu3 .fu3-title { font-size: 20px !important; font-weight: 400 !important; line-height: 1.35 !important; margin: 0 0 16px !important; }
+.fu3 .fu3-grid { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)) !important; gap: 12px !important; max-width: 720px !important; }
+.fu3 .fu3-card { background: rgba(128,128,128,0.13) !important; border: 0 !important; border-radius: 24px !important; padding: 20px 22px 16px !important; min-height: 108px !important; display: flex !important; flex-direction: column !important; justify-content: space-between !important; gap: 14px !important; cursor: pointer; font-size: 15.5px !important; font-weight: 400 !important; line-height: 1.45 !important; text-align: left !important; transition: background .15s; }
+.fu3 .fu3-card:hover { filter: brightness(0.92); }
+.fu3 .fu3-arrow { opacity: .85; display: flex; }`;
   return (
-    <div className="mt-4 pt-4 border-t border-white/[0.06]">
-      <h4 className="text-[13px] font-medium text-gray-400 mb-2">Follow-ups</h4>
-      <div className="divide-y divide-white/[0.05]">
-        {items.map((q, i) => (
-          <button
-            key={i}
-            onClick={() => handleClick(q)}
-            className="w-full flex items-start gap-2.5 text-left py-2.5 group
-                       text-[14px] text-gray-300 hover:text-white transition-colors"
-          >
-            <CornerDownRight
-              size={15}
-              className="mt-0.5 shrink-0 text-gray-600 group-hover:text-white transition-colors"
-            />
+    <div className="fu3" style={{ marginTop: 22 }}>
+      <style>{css}</style>
+      <div className="fu3-title" ref={(el) => fuImp(el, FU_TITLE)}>{topic ? 'Explore more about ' + topic + ':' : 'Explore more:'}</div>
+      <div className="fu3-grid">
+        {items.slice(0, 2).map((q, i) => (
+          <div key={i} role="button" tabIndex={0} className="fu3-card" ref={(el) => fuImp(el, FU_CARD)} onClick={() => go(q)} onKeyDown={(e) => { if (e.key === 'Enter') go(q); }}>
             <span>{q}</span>
-          </button>
+            <span className="fu3-arrow">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 5v5a4 4 0 0 0 4 4h11" /><path d="M16 10l4 4-4 4" /></svg>
+            </span>
+          </div>
         ))}
       </div>
     </div>
   );
 }
-
 export default function AnswerCard({
   content = '',
   sources = [],
@@ -474,7 +636,9 @@ export default function AnswerCard({
   onOpenArtifact,
 }) {
   const [lightboxIndex, setLightboxIndex] = useState(null);
-  const blocks = splitIntoBlocks(content);
+  const holdCaption = streaming && (!images || images.length === 0) && /^\s*Here (is|are) (the )?images?\b/i.test(content);
+  const smoothContent = useSmoothText(content);
+  const blocks = holdCaption ? [] : splitIntoBlocks(tidyAnswer(smoothContent));
 
   const openSourcesList = () => onOpenSources?.(sources, images);
   const openImagesList = () => onOpenImages?.(sources, images);
@@ -491,21 +655,17 @@ export default function AnswerCard({
 
   return (
     <div className="max-w-3xl">
-      <ThinkingPanel steps={steps} streaming={streaming} />
+      <StoicThinking steps={steps} sources={sources} images={images} streaming={streaming} />
 
       <ClockCards clocks={clocks} />
       {report && <ReportCard report={report} />}
-      <VideoCards videos={videos} />
-      {hasImages && <ImageGrid images={images} onImageClick={openImageFullscreen} />}
+      <NewsCard items={(videos || []).filter((v) => !(v && v.ytLink))} /><VideoLinks items={(videos || []).filter((v) => v && v.ytLink)} />
 
       {jobs.length > 0 && <JobLinksCard jobs={jobs} />}
 
-      <SourceGallery
-        sources={sources}
-        onOpenList={openSourcesList}
-      />
+      {/* wide sources bar hidden: the book pill under the answer opens the list */}
 
-      <div className="text-[15px] leading-relaxed text-gray-100 space-y-3">
+      <div className="answer-smooth space-y-4" style={{ fontFamily: 'Inter, -apple-system, "Segoe UI", system-ui, sans-serif', fontSize: 16, lineHeight: 1.7, color: "#e8e6e1", maxWidth: 720, letterSpacing: "0.003em", textWrap: "pretty", overflowWrap: "break-word", WebkitFontSmoothing: "antialiased" }}>
         {blocks.map((block, i) => {
           const isLast = i === blocks.length - 1;
           const isSettled = !streaming || !isLast;
@@ -527,24 +687,27 @@ export default function AnswerCard({
                 onOpenArtifact
               )}
               {streaming && isLast && !/^```/.test(block.trim()) && (
-                <span className="inline-block w-1.5 h-4 ml-0.5 bg-white/70 align-middle animate-pulse" />
+                null
               )}
             </div>
           );
         })}
       </div>
+      {hasImages && <div style={{ animation: 'saIn .6s ease both', marginTop: 16 }}><style>{'@keyframes saIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}'}</style><ImageGridSwitch images={images} onImageClick={(img) => { const u = (x) => x.url || x.src; window.dispatchEvent(new CustomEvent('stoic-video', { detail: null })); window.dispatchEvent(new CustomEvent('stoic-image', { detail: { images: images.map((x) => ({ src: u(x), thumb: x.thumb || x.thumbnail || '', title: x.title || x.alt || x.description || '', link: x.page || x.sourceUrl || x.link || '' })), index: Math.max(0, images.findIndex((x) => u(x) === u(img))) } })); }} /></div>} {/* moved-below */}
+      {!hasImages && !streaming && !/\x60\x60\x60photos/.test(content) && <TopicGallery content={content} />}
 
       {!streaming && (
         <>
-          <AnswerActions
+          <div style={{ animation: 'saIn .6s ease .35s both' }}><style>{'@keyframes saIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}'}</style><FollowUps items={followUps} onClick={onFollowUpClick} topic={gemTopic2(content)} /></div>
+              <AnswerActions
             answerText={content}
-            sourceCount={sources.length}
+            sourceCount={sources.length} sources={sources}
             onRegenerate={onRegenerate}
             onShare={onShare}
             onFeedback={onFeedback}
-            onOpenSources={openSourcesList}
+            onOpenSources={openSourcesList} msgTime={(Number(messageId) > 1e12 && Number(messageId) < 4e12) ? Number(messageId) : 0}
           />
-          <FollowUps items={followUps} onClick={onFollowUpClick} />
+              {/* ORDER-GEM */}
         </>
       )}
 

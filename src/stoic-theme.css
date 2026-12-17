@@ -1,0 +1,71 @@
+/* Stoic theme extras */
+html[data-stoic-theme="light"] .keep-color { filter: invert(1) hue-rotate(180deg) !important; }
+html[data-stoic-theme="light"] .incognito-toggle img,
+html[data-stoic-theme="light"] .incognito-banner img { filter: invert(1) hue-rotate(180deg) !important; opacity: .85 !important; }
+.st-signin-av { background: linear-gradient(135deg,#F9C74F 0%,#F3722C 55%,#E63946 100%) !important; color: #fff !important; border: none !important; }
+.st-signin-av svg { color: #fff !important; stroke: #fff !important; }
+/* stoic-img-fix: real photos and video keep original colors in Light mode */
+html[data-stoic-theme="light"] img,
+html[data-stoic-theme="light"] video,
+html[data-stoic-theme="light"] canvas,
+html[data-stoic-theme="light"] picture,
+html[data-stoic-theme="light"] iframe { filter: invert(1) hue-rotate(180deg) !important; }
+html[data-stoic-theme="light"] .ca-logo img,
+html[data-stoic-theme="light"] .keep-color img,
+html[data-stoic-theme="light"] .keep-color video { filter: none !important; }
+/* stoic-face-fix: the Stoic face keeps its original colors in Light mode */
+html[data-stoic-theme="light"] .sf { filter: invert(1) hue-rotate(180deg); }
+/* stoic-avatar-amber */
+.st-signin-av { background: linear-gradient(135deg,#F6B73C 0%,#F08A24 100%) !important; color: #fff !important; }
+/* stoic-accent-global: accent shows in cursor, selection and native controls */
+html { accent-color: var(--st-acc, auto); caret-color: var(--st-acc, auto); }
+::selection { background: #3b6fd6; color: #ffffff; }
+/* stoic-no-glow: no outer glow on click, thin 1px border */
+#search-box,
+#search-box:focus-within,
+#search-box:hover {
+  animation: none !important;
+  box-shadow: 0 0 0 1px rgba(200,200,200,.5) !important;
+  border-width: 1px !important;
+}
+#search-box:focus-within { box-shadow: 0 0 0 1px rgba(235,235,235,.8) !important; }
+/* stoic-avatar-light: clear orange avatar in Light mode */
+html[data-stoic-theme="light"] .st-signin-av.keep-color { filter: none !important; background: linear-gradient(135deg,#A04D00 0%,#C65B00 100%) !important; }
+/* search palette: white in light theme (page is inverted, so these are pre-invert colors) */
+html[data-stoic-theme="light"] .sp-box{background:#000 !important;border-color:#1c1c1c !important;box-shadow:0 20px 60px rgba(255,255,255,0.35) !important}
+html[data-stoic-theme="light"] .sp-overlay{background:rgba(255,255,255,0.38) !important}
+/* white-popups: pre-invert colors, so black here = white on screen in light theme */
+html[data-stoic-theme="light"] .st-panel{background:#000 !important;border-color:#1a1a1a !important;box-shadow:0 24px 70px rgba(255,255,255,0.25) !important}
+html[data-stoic-theme="light"] .st-main,html[data-stoic-theme="light"] .st-nav{border-color:#161616 !important}
+html[data-stoic-theme="light"] .st-card{background:#0b0b0b !important;border-color:#1a1a1a !important}
+html[data-stoic-theme="light"] .st-panel input,
+html[data-stoic-theme="light"] .st-panel textarea,
+html[data-stoic-theme="light"] .st-panel select{background:#0b0b0b !important}
+html[data-stoic-theme="light"] [data-stoic-menu]{background:#000 !important;border-color:#1a1a1a !important;box-shadow:0 12px 40px rgba(255,255,255,0.25) !important}
+/* white-popups-2: pre-invert colors (black here = white on screen in light theme) */
+html[data-stoic-theme="light"] .st-menu,
+html[data-stoic-theme="light"] .st-sub,
+html[data-stoic-theme="light"] .st-lang,
+html[data-stoic-theme="light"] .st-toast{background:#000 !important;border-color:#1a1a1a !important;box-shadow:0 14px 44px rgba(255,255,255,0.3) !important}
+html[data-stoic-theme="light"] .st-selm{background:#050505 !important;border-color:#1c1c1c !important;box-shadow:0 12px 34px rgba(255,255,255,0.25) !important}
+html[data-stoic-theme="light"] .st-sep,
+html[data-stoic-theme="light"] .st-nsep{background:#1a1a1a !important}
+html[data-stoic-theme="light"] .st-ns input,
+html[data-stoic-theme="light"] .st-in,
+html[data-stoic-theme="light"] .st-lsearch input,
+html[data-stoic-theme="light"] .st-seg button:not(.on),
+html[data-stoic-theme="light"] .st-ti{background:#0b0b0b !important;border-color:#1f1f1f !important}
+html[data-stoic-theme="light"] .st-item:hover,
+html[data-stoic-theme="light"] .st-nb:hover,
+html[data-stoic-theme="light"] .st-btn:hover,
+html[data-stoic-theme="light"] .st-selo:hover,
+html[data-stoic-theme="light"] .st-lg:hover,
+html[data-stoic-theme="light"] .st-lg.on{background:#141414 !important}
+html[data-stoic-theme="light"] .st-nb.on,
+html[data-stoic-theme="light"] .st-ti button.on{background:#1f1f1f !important}
+/* chat row menu: white in light theme */
+html[data-stoic-theme="light"] .cm-menu{background:#000 !important;border-color:#1a1a1a !important;box-shadow:0 14px 44px rgba(255,255,255,0.3) !important}
+/* fix inverted image cards in light theme */
+html[data-stoic-theme="light"] .sg-img img { filter: invert(1) hue-rotate(180deg) blur(20px); }
+html[data-stoic-theme="light"] .sg-img.ok img { filter: invert(1) hue-rotate(180deg) blur(0); }
+html[data-stoic-theme="light"] img.gen-under { filter: invert(1) hue-rotate(180deg) blur(60px) saturate(1.15) brightness(.5); }

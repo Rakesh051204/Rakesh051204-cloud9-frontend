@@ -1,11 +1,14 @@
-﻿import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Search, Plus, Check, Globe, Mail, Calendar, FileText,
   MessageSquare, HardDrive, Sparkles, Loader2,
 } from 'lucide-react';
 import { FaGithub } from 'react-icons/fa';
 import { SiNotion } from 'react-icons/si';
+import * as Si from 'react-icons/si';
 import { connectorsApi } from '../api/connectors';
+import MoreConnectors from './MoreConnectors';
+import BrandLogo from './BrandLogo';
 
 function SlackLogo({ size = 17 }) {
   return (
@@ -47,25 +50,25 @@ const CONNECTOR_CATALOG = [
     id: 'gmail',
     name: 'Gmail',
     description: 'Draft replies, search your inbox, and summarize threads instantly',
-    icon: Mail,
+    icon: Si.SiGmail || Mail, brand: '#EA4335', domain: 'mail.google.com',
     color: '#CC785C',
-    live: false,
+    live: true,
   },
   {
     id: 'drive',
     name: 'Google Drive',
     description: 'Search your files and pull context into answers automatically',
-    icon: HardDrive,
+    icon: Si.SiGoogledrive || HardDrive, brand: '#4285F4', domain: 'drive.google.com',
     color: '#7C83DB',
-    live: false,
+    live: true,
   },
   {
     id: 'calendar',
     name: 'Google Calendar',
     description: 'Understand your schedule, manage events, and set reminders',
-    icon: Calendar,
+    icon: Si.SiGooglecalendar || Calendar, brand: '#4285F4', domain: 'calendar.google.com',
     color: '#CC785C',
-    live: false,
+    live: true,
   },
   {
     id: 'notion',
@@ -86,23 +89,24 @@ const CONNECTOR_CATALOG = [
   {
     id: 'messages',
     name: 'Messenger',
-    description: 'Bring Stoic into your DMs and group chats',
-    icon: MessageSquare,
+    description: 'Bring Stoic into your DMs and group chats', _noApi: true,
+    icon: Si.SiMessenger || MessageSquare, brand: '#0084FF', domain: 'messenger.com',
     color: '#CC785C',
     live: true,
   },
 ];
 
 function ConnectorCard({ connector, connected, busy, providerUsername, onConnect, onDisconnect }) {
+  connector = connector._noApi ? { ...connector, live: false } : connector;
   const Icon = connector.icon;
 
   return (
     <div className="flex items-start gap-3 rounded-xl border border-[#232323] bg-[#111111] p-4 hover:border-[#2e2e2e] transition-colors">
       <div
         className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
-        style={{ background: `${connector.color}1A`, color: connector.color }}
+        style={{ background: connector.domain ? '#1c1c1f' : `${connector.color}1A`, color: connector.brand || connector.color }}
       >
-        <Icon size={17} />
+        {connector.domain ? <BrandLogo domain={connector.domain} Fallback={Icon} size={22} color={connector.brand || connector.color} /> : <Icon size={17} />}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
@@ -185,6 +189,10 @@ export default function ConnectorsPage() {
       connectorsApi.connectNotion();
       return;
     }
+    if (id === 'gmail' || id === 'drive' || id === 'calendar') {
+      connectorsApi.connectGoogle();
+      return;
+    }
     if (id === 'slack') {
       connectorsApi.connectSlack();
       return;
@@ -195,7 +203,7 @@ export default function ConnectorsPage() {
   const handleDisconnect = async (id) => {
     setBusyId(id);
     try {
-      await connectorsApi.disconnect(id);
+      await connectorsApi.disconnect(['gmail', 'drive', 'calendar'].includes(id) ? 'google' : id);
       await refresh();
     } catch (err) {
       console.error('Disconnect failed:', err);
@@ -296,6 +304,8 @@ export default function ConnectorsPage() {
             })}
           </div>
         )}
+      
+        <MoreConnectors query={query} />
       </div>
     </div>
   );

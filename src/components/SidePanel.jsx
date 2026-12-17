@@ -45,10 +45,10 @@ export default function SidePanel({ isOpen, onClose, title, url }) {
         position: 'fixed',
         top: 0,
         right: 0,
-        height: '100vh',
+        height: 'calc(100vh - 20px)', margin: 10, borderRadius: 16, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.12)',
         width: 'min(480px, 100vw)',
         background: '#0A0A0A',
-        borderLeft: '1px solid rgba(255,255,255,0.08)',
+        
         display: 'flex',
         flexDirection: 'column',
         zIndex: 50,

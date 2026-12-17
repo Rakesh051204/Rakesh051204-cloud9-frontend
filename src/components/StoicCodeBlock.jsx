@@ -9,7 +9,7 @@ const COLORS = {
   keyword: '#569cd6', function: '#dcdcaa', string: '#ce9178', number: '#b5cea8', comment: '#6a9955',
   variable: '#9cdcfe', type: '#4ec9b0', op: '#c586c0', tag: '#569cd6', attr: '#9cdcfe', punct: '#808080', plain: '#e6e6e6',
 }
-const BOLD = new Set(['keyword', 'function', 'tag', 'type'])
+const BOLD = new Set(['keyword', 'function', 'tag', 'type', 'string', 'number', 'variable', 'op', 'attr', 'plain'])
 
 const words = (s) => new Set(s.split(/\s+/).filter(Boolean))
 const JS_KW = words('const let var function return if else for while do switch case break continue new class extends import export from default async await try catch finally throw typeof instanceof in of this null undefined true false void delete yield static super')
@@ -140,15 +140,15 @@ function Highlighted({ lang, code }) {
   const copy = async () => { try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* ignore */ } }
   const label = LABEL[lang] || (lang ? lang.charAt(0).toUpperCase() + lang.slice(1) : 'Code')
   return (
-    <div style={{ margin: '12px 0', borderRadius: 12, overflow: 'hidden', background: '#0f0f0e', border: '1px solid #2a2a28' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', background: '#1a1a19', borderBottom: '1px solid #2a2a28', fontSize: 12, color: '#8d8a84' }}>
+    <div className="sc-box" style={{ margin: '12px 0', borderRadius: 12, overflow: 'hidden', background: 'var(--sc-bg, #0f0f0e)', border: '1px solid var(--sc-bd, #2a2a28)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 14px', background: 'var(--sc-hd, #1a1a19)', borderBottom: 'var(--sc-hb, 1px solid #2a2a28)', fontSize: 12, color: 'var(--sc-mut, #8d8a84)' }}>
         <span>{label}</span>
-        <button onClick={copy} style={{ border: 0, background: 'transparent', color: copied ? '#7be0a0' : '#8d8a84', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>{copied ? 'Copied' : 'Copy'}</button>
+        <button onClick={copy} style={{ border: 0, background: 'transparent', color: copied ? 'var(--sc-ok, #7be0a0)' : 'var(--sc-mut, #8d8a84)', cursor: 'pointer', fontSize: 12, fontWeight: 500 }}>{copied ? 'Copied' : 'Copy'}</button>
       </div>
-      <pre style={{ margin: 0, padding: '14px 16px', overflowX: 'auto', fontSize: 13, lineHeight: 1.6, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', tabSize: 2, background: 'transparent', border: 0 }}>
+      <pre style={{ margin: 0, padding: '14px 16px', overflowX: 'auto', scrollbarWidth: 'thin', scrollbarColor: 'var(--sc-sb, #444) transparent', fontSize: 13, lineHeight: 1.6, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', tabSize: 2, background: 'transparent', border: 0 }}>
         <code style={{ fontFamily: 'inherit', background: 'transparent', padding: 0 }}>
           {toks.map(([text, type], i) => (
-            <span key={i} style={{ color: COLORS[type] || COLORS.plain, fontWeight: BOLD.has(type) ? 700 : 400, fontStyle: type === 'comment' ? 'italic' : 'normal' }}>{text}</span>
+            <span key={i} style={{ color: 'var(--sc-' + type + ', ' + (COLORS[type] || COLORS.plain) + ')', fontWeight: BOLD.has(type) ? 700 : 400, fontStyle: type === 'comment' ? 'italic' : 'normal' }}>{text}</span>
           ))}
         </code>
       </pre>

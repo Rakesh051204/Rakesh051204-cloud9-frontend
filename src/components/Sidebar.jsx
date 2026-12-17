@@ -1,3 +1,4 @@
+import confirmDeleteChat from './ConfirmDeleteModal.jsx';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
@@ -8,11 +9,188 @@ import {
 import StoicLogo from './StoicLogo';
 import SearchPanel from './SearchPanel';
 import ConversationMenu from './ConversationMenu';
+import { conversationsApi as __hpApi } from '../api/conversations';
+
+const __ago = (v) => { const t = typeof v === 'number' ? v : Date.parse(v); if (!t) return ''; const s = (Date.now() - t) / 1000; if (s < 60) return 'now'; if (s < 3600) return Math.floor(s / 60) + 'm'; if (s < 86400) return Math.floor(s / 3600) + 'h'; if (s < 604800) return Math.floor(s / 86400) + 'd'; return Math.floor(s / 604800) + 'w'; };
+let __hpT = null; let __hpH = null; let __hpCur = null; const __hpCache = new Map();
+function __hpAge(v) {
+  if (!v) return '';
+  const d = new Date(typeof v === 'number' && v < 1e12 ? v * 1000 : v);
+  const ms = Date.now() - d.getTime();
+  if (isNaN(ms) || ms < 0) return '';
+  const m = Math.floor(ms / 60000);
+  if (m < 60) return Math.max(1, m) + 'm';
+  const h = Math.floor(m / 60);
+  if (h < 24) return h + 'h';
+  return Math.floor(h / 24) + 'd';
+}
+function __hpWhen(v) {
+  try {
+    if (!v) return '';
+    const d = new Date(typeof v === 'number' && v < 1e12 ? v * 1000 : v);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  } catch (e) { return ''; }
+}
+function __hpClean(x) { return String(x || '').replace(/`{3}[\s\S]*?`{3}/g, ' ').replace(/[#*`>_\[\]|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 220); }
+function __hpText(m) {
+  if (!m) return '';
+  let c = m.content !== undefined ? m.content : (m.text !== undefined ? m.text : (m.answer !== undefined ? m.answer : m.response));
+  if (Array.isArray(c)) c = c.map((p) => (typeof p === 'string' ? p : (p && p.text) || '')).join(' ');
+  return typeof c === 'string' ? c : '';
+}
+function __hpQA(msgs) {
+  const out = { q: '', a: '', t: '' };
+  if (!Array.isArray(msgs)) return out;
+  let qi = -1;
+  for (let i = 0; i < msgs.length; i++) {
+    const m = msgs[i];
+    if (m && (m.role === 'user' || m.role === 'human')) {
+      const t = __hpClean(__hpText(m));
+      if (t) { out.q = t; out.t = m.created_at || m.createdAt || m.timestamp || ''; qi = i; break; }
+    }
+  }
+  for (let j = qi + 1; j < msgs.length; j++) {
+    const m = msgs[j];
+    if (m && m.role !== 'user' && m.role !== 'human') {
+      const t = __hpClean(__hpText(m));
+      if (t && !/^error:/i.test(t)) { out.a = t; break; }
+    }
+  }
+  return out;
+}
+function __hpLocal(s) {
+  try {
+    let r = __hpQA(s.messages);
+    if (r.q || r.a) return r;
+    const all = JSON.parse(localStorage.getItem('stoic_sessions') || '[]');
+    const f = all.find((x) => x && x.id === s.id);
+    return f ? __hpQA(f.messages) : { q: '', a: '', t: '' };
+  } catch (e) { return { q: '', a: '', t: '' }; }
+}
+function __hpFilter() { try { const els = [document.documentElement, document.body, document.getElementById('root')]; for (const el of els) { if (!el) continue; const f = getComputedStyle(el).filter; if (f && f !== 'none') return f; } } catch (e) {} return ''; }
+function __hpEnter(e, s, set, openFn) {
+  clearTimeout(__hpH);
+  const r = e.currentTarget.getBoundingClientRect();
+  clearTimeout(__hpT);
+  __hpCur = s.id;
+  __hpT = setTimeout(() => {
+    const cached = __hpCache.get(s.id) || __hpLocal(s);
+    const stamp = s.updated_at || s.updatedAt || s.updated || s.created_at || s.createdAt || s.timestamp;
+    const base = {
+      id: s.id, title: s.title || 'Untitled', age: __hpAge(stamp), when: __hpWhen(cached.t || stamp),
+      q: cached.q, snip: cached.a,
+      left: r.right + 4, top: Math.max(8, Math.min(r.top, window.innerHeight - 170)), open: openFn, set: set
+    };
+    set(base);
+    if (!(cached.q && cached.a)) {
+      try {
+        __hpApi.messages(s.id).then((d) => {
+          const qa = __hpQA(d && d.messages);
+          if (qa.q || qa.a) { __hpCache.set(s.id, qa); if (__hpCur === s.id) set({ ...base, when: __hpWhen(qa.t || stamp), q: qa.q, snip: qa.a }); }
+        }).catch(() => {});
+      } catch (err) {}
+    }
+  }, 300);
+}
+function __hpLeave(set) { clearTimeout(__hpT); clearTimeout(__hpH); __hpH = setTimeout(() => { __hpCur = null; set(null); }, 180); }
+function __HoverCard({ p }) {
+  const __f = __hpFilter(); const __L = !!__f;
+  const dim = __L ? 'rgba(0,0,0,0.45)' : 'rgba(242,242,240,0.45)';
+  const ttl = (e, v) => { const t = e.currentTarget.querySelector('[data-hp-title]'); if (t) t.style.textDecoration = v; };
+  return (
+    <div
+      onMouseEnter={(e) => { clearTimeout(__hpH); ttl(e, 'underline'); }}
+      onMouseLeave={(e) => { ttl(e, 'none'); __hpLeave(p.set); }}
+      onClick={(e) => { e.stopPropagation(); clearTimeout(__hpH); if (p.open) p.open(); }}
+      style={{ position: 'fixed', left: p.left, top: p.top, width: 264, zIndex: 300, filter: __f || undefined, background: __L ? '#ffffff' : '#262624', border: __L ? '1px solid rgba(0,0,0,0.1)' : '1px solid rgba(255,255,255,0.1)', borderRadius: 10, padding: '8px 10px 10px', boxShadow: '0 8px 24px rgba(0,0,0,0.4)', pointerEvents: 'auto', cursor: 'pointer' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: dim, marginBottom: 5 }}>
+        <Search size={11} /><span style={{ flex: 1 }}>Search</span>{p.age ? <span title={p.when || ''}>{p.age}</span> : null}
+      </div>
+      <div data-hp-title="1" style={{ fontSize: 13, fontWeight: 600, color: __L ? '#1f1f1e' : '#ffffff', lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.q || p.title}</div>
+      {p.snip ? <div style={{ marginTop: 4, fontSize: 11.5, lineHeight: 1.45, color: __L ? 'rgba(0,0,0,0.6)' : 'rgba(242,242,240,0.6)', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.snip}</div> : null}
+      {p.when ? <div style={{ marginTop: 6, fontSize: 10.5, color: dim }}>{p.when}</div> : null}
+    </div>
+  );
+}
+import StoicFace from './StoicFace.jsx';
 import { getSessionIcon } from '../utils/sessionIcons';
 import { conversationsApi, projectsApi } from '../api/conversations';
 
+import { useState as useTT } from 'react';
+import { Check as TCheck, Pin as TPin, Layers as TLayers, Film as TFilm, Inbox as TInbox, ArrowDownUp as TSort, Image as TImage, Star as TStar, SquarePen as TNew, MoreHorizontal as TMore, SlidersHorizontal as TFilter } from 'lucide-react';
+
+const TASK_FILTERS = {
+  all: { label: 'All tasks', Icon: TInbox, test: () => true },
+  favorites: { label: 'Favorites', Icon: TStar, test: (s) => !!s.is_favorite },
+  pinned: { label: 'Pinned', Icon: TPin, test: (s) => !!s.is_pinned },
+  builds: { label: 'Builds', Icon: TLayers, test: (s) => { try { return !!localStorage.getItem('stoic_builds_' + s.id) } catch (e) { return false } } },
+  films: { label: 'Films', Icon: TFilm, test: (s) => /\b(film|films|movie|movies|video|videos|animation)\b/i.test(String(s.title || '')) },
+  images: { label: 'Images', Icon: TImage, test: (s) => /\b(image|images|photo|photos|picture|pictures|logo|wallpaper)\b/i.test(String(s.title || '')) },
+};
+
+function TaskTools({ filter, setFilter, sort, setSort, less, setLess, onNew }) {
+  const [open, setOpen] = useTT(null);
+  const [pos, setPos] = useTT({ top: 0, left: 0 });
+  const btn = 'p-1 rounded text-gray-500 hover:text-white hover:bg-white/[0.1] hover:scale-110 transition-all';
+  const item = 'w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[12.5px] text-gray-300 hover:bg-white/[0.07] hover:text-white text-left';
+  const menu = 'fixed w-44 z-50 bg-[#141414] border border-[#2a2a2a] rounded-lg p-1 shadow-xl';
+  const close = () => setOpen(null);
+  const place = (e, k) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setPos({ top: Math.max(8, Math.min(r.bottom + 4, window.innerHeight - 230)), left: Math.max(8, Math.min(r.right - 176, window.innerWidth - 184)) });
+    setOpen(open === k ? null : k);
+  };
+  return (
+    <div className={'relative flex items-center gap-0.5 transition-opacity ' + (open ? 'opacity-100' : 'opacity-0 group-hover/hdr:opacity-100 focus-within:opacity-100')}>
+      {open ? <div className="fixed inset-0 z-40" onClick={close} /> : null}
+      <button className={btn} title="Task options" onClick={(e) => place(e, 'opt')}><TMore size={14} /></button>
+      <button className={btn} style={filter !== 'all' ? { color: '#fff' } : undefined} title="Filter tasks" onClick={(e) => place(e, 'flt')}><TFilter size={13} /></button>
+      <button className={btn} title="New task" onClick={() => { close(); if (onNew) onNew(); }}><TNew size={13} /></button>
+      {open === 'opt' ? (
+        <div className={menu} style={pos}>
+          <button className={item} onClick={() => { close(); if (onNew) onNew(); }}><TNew size={13} /> New task</button>
+          <button className={item} onClick={() => { setSort(sort === 'new' ? 'old' : 'new'); close(); }}><TSort size={13} /> {sort === 'new' ? 'Oldest first' : 'Newest first'}</button>
+          <button className={item} onClick={() => { setLess(!less); close(); }}><TLayers size={13} /> {less ? 'Show all tasks' : 'Show less'}</button>
+        </div>
+      ) : null}
+      {open === 'flt' ? (
+        <div className={menu} style={pos}>
+          {Object.keys(TASK_FILTERS).map((k) => {
+            const F = TASK_FILTERS[k];
+            return (
+              <button key={k} className={item} onClick={() => { setFilter(k); close(); }}>
+                <F.Icon size={13} /> <span className="flex-1">{F.label}</span>{filter === k ? <TCheck size={13} /> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 const LIVE_POLL_INTERVAL_MS = 4000;
 
+function DiceLoader() {
+  const P = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
+  const T = ['rotateY(0deg)', 'rotateY(90deg)', 'rotateY(180deg)', 'rotateY(-90deg)', 'rotateX(90deg)', 'rotateX(-90deg)']
+  return (
+    <span style={{ width: 22, height: 22, display: 'inline-block', perspective: 120, pointerEvents: 'none' }}>
+      <style>{'@keyframes stoicRoll{0%{transform:rotateX(0deg) rotateY(0deg) rotateZ(0deg)}25%{transform:rotateX(180deg) rotateY(90deg) rotateZ(40deg)}50%{transform:rotateX(360deg) rotateY(270deg) rotateZ(0deg)}75%{transform:rotateX(540deg) rotateY(360deg) rotateZ(-40deg)}100%{transform:rotateX(720deg) rotateY(540deg) rotateZ(0deg)}}@keyframes stoicHop{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}'}</style>
+      <span style={{ display: 'block', width: 22, height: 22, animation: 'stoicHop 1.5s ease-in-out infinite' }}>
+        <span style={{ position: 'relative', display: 'block', width: 14, height: 14, margin: '4px', transformStyle: 'preserve-3d', animation: 'stoicRoll 3s cubic-bezier(.45,.05,.55,.95) infinite' }}>
+          {P.map((pips, i) => (
+            <span key={i} style={{ position: 'absolute', inset: 0, display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gridTemplateRows: 'repeat(3,1fr)', padding: 2, boxSizing: 'border-box', background: '#141414', border: '1px solid #4a4a4a', borderRadius: 3, transform: T[i] + ' translateZ(7px)', backfaceVisibility: 'hidden' }}>
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((c) => (
+                <span key={c} style={{ width: 3, height: 3, borderRadius: '50%', margin: 'auto', background: pips.includes(c) ? '#fff' : 'transparent' }} />
+              ))}
+            </span>
+          ))}
+        </span>
+      </span>
+    </span>
+  )
+}
 export default function Sidebar({
   activeTab,
   setActiveTab,
@@ -37,6 +215,8 @@ export default function Sidebar({
   const [renamingId, setRenamingId] = useState(null);
   const [renameValue, setRenameValue] = useState('');
   const [loadError, setLoadError] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  useEffect(() => { const h = (e) => setBusyId(e.detail && e.detail.busy ? (e.detail.id || '__current') : null); window.addEventListener('stoic:busy', h); return () => window.removeEventListener('stoic:busy', h); }, []);
 
   const refreshConversations = useCallback(async () => {
     try {
@@ -70,7 +250,7 @@ export default function Sidebar({
     return () => clearInterval(interval);
   }, [refreshConversations, refreshProjects, renamingId]);
 
-  const historyItems = conversations.length > 0 || loadError ? conversations : sessions;
+  const historyItems = conversations.length > 0 ? conversations : sessions;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -238,9 +418,9 @@ export default function Sidebar({
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this chat? This can\u2019t be undone.')) return;
+    if (!(await confirmDeleteChat())) return;
     try {
-      await conversationsApi.remove(id);
+      await conversationsApi.remove(id); window.dispatchEvent(new CustomEvent('stoic:chat-deleted', { detail: { id } }));
       refreshConversations();
     } catch (err) {
       console.error('Delete failed:', err);
@@ -263,7 +443,16 @@ export default function Sidebar({
     }
   };
 
-  const visibleItems = historyItems.filter((s) => !s.is_archived);
+  const [taskFilter, setTaskFilter] = useTT('all');
+  const [taskSort, setTaskSort] = useTT('new');
+  const [taskLess, setTaskLess] = useTT(false);
+  const [hoverPrev, setHoverPrev] = useTT(null);
+  const visibleItems = (() => {
+    let a = historyItems.filter((s) => !s.is_archived).filter((TASK_FILTERS[taskFilter] || TASK_FILTERS.all).test);
+    if (taskSort === 'old') a = a.slice().reverse();
+    if (taskLess) a = a.slice(0, 6);
+    return a;
+  })();
   const orderedItems = [
     ...visibleItems.filter((s) => s.is_pinned),
     ...visibleItems.filter((s) => !s.is_pinned),
@@ -275,19 +464,20 @@ export default function Sidebar({
     const isRenaming = renamingId === session.id;
 
     return (
-      <div key={session.id} className="relative group/row">
+      <div key={session.id} className="relative group/row" onMouseEnter={(e) => __hpEnter(e, session, setHoverPrev, () => { setHoverPrev(null); if (onSessionClick) onSessionClick(session.id); if (window.innerWidth < 768) setSidebarOpen(false); })} onMouseLeave={() => __hpLeave(setHoverPrev)}>
+        {(busyId && (busyId === session.id || (busyId === '__current' && isActive))) ? <span className="group-hover/row:hidden" style={{ position: 'absolute', left: 10, top: '50%', marginTop: -11, zIndex: 2, pointerEvents: 'none', transform: 'scale(0.7)', transformOrigin: 'left center' }}><DiceLoader /></span> : null}
         <button
           onClick={() => {
             if (isRenaming) return;
             if (onSessionClick) onSessionClick(session.id);
             if (window.innerWidth < 768) setSidebarOpen(false);
           }}
-          className={`w-full flex items-center gap-2 text-left px-2.5 py-[6px] rounded-md truncate text-[13.5px] transition-colors ${
+          className={`relative w-full flex items-center gap-2 text-left px-2.5 py-[7px] rounded-lg overflow-hidden text-[13.5px] transition-colors ${
             isActive ? 'bg-white/[0.06] text-white' : 'text-gray-300 hover:bg-white/[0.05] hover:text-white'
           }`}
-          title={session.title || 'Untitled'}
+          title=""
         >
-          <Icon size={15} style={{ color }} className="flex-shrink-0" />
+          {isActive && !isRenaming ? <span style={{ position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 3, background: color }} /> : null}{session.is_pinned && !isRenaming ? <span className="flex-shrink-0 flex items-center" style={{ width: 18, height: 18 }}><StoicFace mood="smile" size={18} look={false} /></span> : <Icon size={15} style={{ color }} className={'flex-shrink-0' + ((busyId && (busyId === session.id || (busyId === '__current' && isActive))) ? ' opacity-0 group-hover/row:opacity-100' : '')} />}
           {isRenaming ? (
             <input
               autoFocus
@@ -302,13 +492,13 @@ export default function Sidebar({
               className="flex-1 bg-transparent border-b border-white/40 outline-none text-white min-w-0"
             />
           ) : (
-            <span className="flex-1 truncate">{session.title || 'Untitled'}</span>
+            <><span className="flex-1 min-w-0 truncate group-hover/row:pr-8">{session.title || 'Untitled'}</span>{(() => { try { return localStorage.getItem('stoic_builds_' + session.id) ? <span className="flex-shrink-0 text-[10px] text-gray-500 group-hover/row:hidden">built</span> : null } catch (e) { return null } })()}</>
           )}
-          {session.is_pinned && !isRenaming && (
-            <Star size={11} className="flex-shrink-0 text-gray-500" />
+          {!isRenaming && (session.updatedAt || session.updated_at) ? <span className="flex-shrink-0 text-[11px] text-gray-500 group-hover/row:hidden">{__ago(session.updatedAt || session.updated_at)}</span> : null}{session.is_pinned && !isRenaming && (
+            <Star size={11} className="flex-shrink-0 text-gray-500 group-hover/row:hidden" />
           )}
           {session.is_favorite && !isRenaming && (
-            <Star size={12} className="flex-shrink-0 text-gray-300" fill="currentColor" />
+            <Star size={12} className="flex-shrink-0 text-gray-300 group-hover/row:hidden" fill="currentColor" />
           )}
         </button>
 
@@ -322,6 +512,7 @@ export default function Sidebar({
           </button>
         )}
 
+        {hoverPrev && hoverPrev.id === session.id && openMenuFor !== session.id && <__HoverCard p={hoverPrev} />}
         {openMenuFor === session.id && (
           <ConversationMenu
             session={session}
@@ -346,7 +537,7 @@ export default function Sidebar({
     <>
       <aside
         className={`group fixed left-0 top-0 h-full bg-black flex flex-col text-white select-none z-40 overflow-hidden ${
-          collapsed ? 'w-16' : 'w-64'
+          collapsed ? 'w-0' : 'w-64 stoic-sbw'
         }`}
       >
         <div
@@ -390,7 +581,7 @@ export default function Sidebar({
 
         <div className={`flex-shrink-0 border-t border-[#232323] ${collapsed ? 'mx-2' : 'mx-3'}`} />
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-2 pt-2">
+        <div className={`flex-1 min-h-0 flex flex-col px-2 pt-2 ${collapsed ? 'overflow-y-auto' : 'overflow-hidden'}`}>
           <button
             onClick={onNewChat}
             className={`${rowClass(false, 'row-newchat')} w-full text-left mb-1`}
@@ -420,7 +611,7 @@ export default function Sidebar({
           <div className={`border-t border-[#232323] my-3 ${collapsed ? 'mx-1' : 'mx-0.5'}`} />
 
           {!collapsed && (
-            <div className="flex items-center justify-between px-2.5 mb-1">
+            <div className="group/hdr flex items-center justify-between px-2.5 py-0.5 mb-1 rounded-md hover:bg-white/[0.04] transition-colors">
               <button
                 onClick={() => setTasksCollapsed((v) => !v)}
                 className="flex items-center gap-1 text-[12px] text-gray-500 hover:text-gray-300 font-medium transition-colors"
@@ -431,25 +622,20 @@ export default function Sidebar({
                   className={`transition-transform duration-200 ${tasksCollapsed ? '-rotate-90' : ''}`}
                 />
               </button>
-              <button
-                className="p-1 rounded hover:bg-white/[0.06] text-gray-500 hover:text-gray-300 transition-colors"
-                title="Filter / sort tasks"
-              >
-                <SlidersHorizontal size={13} />
-              </button>
+              <TaskTools filter={taskFilter} setFilter={setTaskFilter} sort={taskSort} setSort={setTaskSort} less={taskLess} setLess={setTaskLess} onNew={onNewChat} />
             </div>
           )}
 
           {!collapsed && !tasksCollapsed && (
-            <div className="space-y-0.5 pb-2">
-              {loadError ? (
+            <div className="space-y-0.5 pb-2 flex-1 min-h-0 overflow-y-auto stoic-hist">
+              {(loadError && orderedItems.length === 0) ? (
                 <p className="text-[12px] text-red-400/80 px-2.5 py-1">
-                  Couldn't load chats ({loadError})
+                  Couldn't connect. Check your internet connection.
                 </p>
               ) : orderedItems.length === 0 ? (
                 <p className="text-[13px] text-gray-600 px-2.5 py-1">No chats yet</p>
               ) : (
-                orderedItems.map(renderSessionRow)
+                <>{/* PINNED-SECTION */}{visibleItems.some((s) => s.is_pinned) ? <><div className="px-2.5 pt-1 pb-1 text-[11.5px] text-gray-500">Pinned</div>{visibleItems.filter((s) => s.is_pinned).map(renderSessionRow)}<div className="mx-2.5 my-1.5 h-px bg-white/[0.06]" /></> : null}{visibleItems.filter((s) => !s.is_pinned).map(renderSessionRow)}</>
               )}
             </div>
           )}
@@ -460,9 +646,7 @@ export default function Sidebar({
             onClick={() => { if (isLoggedIn) { setMenuOpen((v) => !v); } else { setActiveTab('login'); } }}
             className={`flex items-center min-w-0 rounded-md p-1 -m-1 hover:bg-white/[0.05] transition-colors ${collapsed ? '' : 'gap-2.5'}`}
           >
-            <div className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-white flex-shrink-0">
-              <User size={14} />
-            </div>
+            <div className="w-7 h-7 rounded-full flex items-center justify-center text-white flex-shrink-0 keep-color st-signin-av" style={{ background: 'linear-gradient(135deg,#F6B73C 0%,#F08A24 100%)', fontWeight: 600, fontSize: 13 }}>{isLoggedIn ? String(storedUser?.name || storedUser?.email || 'U').trim().charAt(0).toUpperCase() : <User size={14} />}</div>
             <div className={`min-w-0 text-left ${labelClass}`}>
               <div className="text-[13px] text-white truncate leading-tight">{isLoggedIn ? (storedUser?.name || storedUser?.email || 'Account') : 'Sign in'}</div>
               <div className="text-[11.5px] text-gray-500 leading-tight">{isLoggedIn ? 'Free plan' : 'Not signed in'}</div>
@@ -527,6 +711,7 @@ export default function Sidebar({
         />
 
         <style>{`
+          .stoic-hist{scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;margin-right:-4px;padding-right:4px}.stoic-hist::-webkit-scrollbar{width:6px}.stoic-hist::-webkit-scrollbar-button{display:none;width:0;height:0}.stoic-hist::-webkit-scrollbar-track{background:transparent}.stoic-hist::-webkit-scrollbar-thumb{background:#333;border-radius:3px}.stoic-hist::-webkit-scrollbar-thumb:hover{background:#4a4a4a}
           .row-newchat:hover .icon-newchat {
             animation: penWrite 0.5s ease-in-out;
             transform-origin: 15% 85%;

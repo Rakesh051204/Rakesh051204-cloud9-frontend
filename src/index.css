@@ -301,8 +301,11 @@ html, body, #root { max-width: 100%; overflow-x: hidden; }
 main, [class*="overflow-y-auto"], [class*="overflow-auto"], [class*="overflow-y-scroll"] { overflow-x: hidden !important; }
 *::-webkit-scrollbar:horizontal { display: none !important; height: 0 !important; }
 *::-webkit-scrollbar { width: 6px; }
-*::-webkit-scrollbar-thumb { background: #2a2a28; border-radius: 3px; }
+*::-webkit-scrollbar-thumb { background: #d9d9d6; border-radius: 3px; } *::-webkit-scrollbar-thumb:hover { background: #bdbdb9; }
 *::-webkit-scrollbar-track { background: transparent; }
 *::-webkit-scrollbar-button { display: none; }
 pre, table { max-width: 100%; overflow-x: auto; }
 /* === end fix v2 === */
+/* face-align: keep heads inside image tiles */
+.sg-img img{object-position:50% 18% !important}
+.gen-main{object-position:50% 18% !important}

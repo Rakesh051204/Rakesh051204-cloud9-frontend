@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, memo } from 'react'
-import { ChevronRight, Check } from 'lucide-react'
+import { ChevronRight, Check, Search } from 'lucide-react'
 
-const OrbitLoader = memo(function OrbitLoader({ size = 22 }) {
+export const OrbitLoader = memo(function OrbitLoader({ size = 22 }) {
   const groupRef = useRef(null)
   const rafRef = useRef(null)
   const angleRef = useRef(0)
@@ -43,7 +43,7 @@ function MorphingStatusLine({ text }) {
     return () => clearTimeout(t)
   }, [text])
   return (
-    <span style={{ fontSize: 13.5, color: '#EDEDEC', fontStyle: 'italic', lineHeight: 1.5, display: 'inline-block', opacity: fading ? 0 : 1, transform: fading ? 'translateY(-4px)' : 'translateY(0)', transition: 'opacity 220ms ease, transform 220ms ease' }}>
+    <span style={{ fontSize: 13.5, color: '#8A8A86', fontStyle: 'italic', lineHeight: 1.5, display: 'inline-block', opacity: fading ? 0 : 1, transform: fading ? 'translateY(-4px)' : 'translateY(0)', transition: 'opacity 220ms ease, transform 220ms ease' }}>
       {displayText}
     </span>
   )
@@ -107,15 +107,20 @@ const KEYFRAMES = `
 @keyframes thinkingDots { 50% { opacity: 0.2; } }
 `
 
-function Favicon({ src, size = 14 }) {
-  const [failed, setFailed] = useState(false)
-  if (!src || failed) return <div style={{ width: size, height: size, borderRadius: 3, flexShrink: 0, background: '#7C83DB', opacity: 0.6 }} />
-  return <img src={src} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} style={{ width: size, height: size, borderRadius: 3, flexShrink: 0 }} />
+function Favicon({ src, domain, size = 14 }) {
+  const list = [src, domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=64` : '', domain ? `https://icons.duckduckgo.com/ip3/${domain}.ico` : '', domain ? `https://${domain}/favicon.ico` : ''].filter((v, i, a) => v && a.indexOf(v) === i)
+  const [i, setI] = useState(0)
+  useEffect(() => { setI(0) }, [src, domain])
+  if (i >= list.length) {
+    const letter = (domain || '?').charAt(0).toUpperCase()
+    return <div style={{ width: size, height: size, borderRadius: 3, flexShrink: 0, background: '#7C83DB', color: '#fff', fontSize: Math.max(8, size - 5), fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>{letter}</div>
+  }
+  return <img key={list[i]} src={list[i]} alt="" referrerPolicy="no-referrer" onLoad={(e) => { if (e.currentTarget.naturalWidth < 2) setI((v) => v + 1) }} onError={() => setI((v) => v + 1)} style={{ width: size, height: size, borderRadius: 3, flexShrink: 0 }} />
 }
 
 function FaviconPill({ source }) {
   const style = { display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 9px 3px 5px', borderRadius: 999, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', fontSize: 12, color: '#B8B8B4', whiteSpace: 'nowrap', textDecoration: 'none', animation: 'thinkingPillIn 260ms ease' }
-  const inner = (<><Favicon src={source.favicon} />{source.domain}</>)
+  const inner = (<><Favicon src={source.favicon} domain={source.domain} />{source.domain}</>)
   return source.url ? <a href={source.url} target="_blank" rel="noreferrer" style={style}>{inner}</a> : <div style={style}>{inner}</div>
 }
 
@@ -140,7 +145,7 @@ function SourceCard({ source }) {
   return (
     <a href={source.url || undefined} target="_blank" rel="noreferrer" style={{ display: 'block', textDecoration: 'none', padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)', animation: 'thinkingPillIn 260ms ease' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <Favicon src={source.favicon} />
+        <Favicon src={source.favicon} domain={source.domain} />
         <span style={{ fontSize: 12.5, color: '#EDEDEC', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{source.title}</span>
         <span style={{ fontSize: 11.5, color: '#8A8A86', flexShrink: 0 }}>{source.domain}</span>
       </div>
@@ -200,37 +205,15 @@ function BrowserStrip({ sources, shownCount, live, queries }) {
             const on = key === activeKey
             return (
               <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 11px', fontSize: 12, borderRadius: '9px 9px 0 0', whiteSpace: 'nowrap', background: on ? '#0d0d0c' : 'transparent', color: on ? '#fff' : '#8A8A86', boxShadow: on ? 'inset 0 2px 0 #7C83DB' : 'none', animation: 'thinkingTabIn 300ms ease both', maxWidth: 150, minWidth: 0 }}>
-                <Favicon src={s.favicon} />
+                <Favicon src={s.favicon} domain={s.domain} />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.domain}</span>
-                {!on && <span style={{ color: '#3ddc97', fontSize: 11 }}>✓</span>}
               </div>
             )
           })}
           {hidden > 0 && <div style={{ padding: '7px 8px', fontSize: 11.5, color: '#8A8A86', whiteSpace: 'nowrap' }}>+{hidden}</div>}
-          {revealed.length === 0 && live && <div style={{ padding: '7px 11px', fontSize: 12, color: '#8A8A86' }}>New tab</div>}
         </div>
       </div>
 
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0 8px', padding: '6px 12px', background: 'rgba(255,255,255,0.05)', borderRadius: 999, fontSize: 12, color: '#a9a9b2', overflow: 'hidden' }}>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
-        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {urlText || (live ? 'searching…' : '')}
-          {live && <i style={{ display: 'inline-block', width: 1, height: 12, background: '#a9a9b2', marginLeft: 2, verticalAlign: -2, animation: 'thinkingCaret 1s steps(1) infinite' }} />}
-        </span>
-        {live && <span style={{ position: 'absolute', left: 0, bottom: 0, height: 2, width: '40%', background: 'linear-gradient(90deg, transparent, #7C83DB, rgba(124,131,219,0.4))', animation: 'thinkingBar 1.2s linear infinite' }} />}
-      </div>
-
-      {(queries.length > 0 || live) && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, padding: '0 0 4px' }}>
-          {queries.map((q) => (
-            <span key={q} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: 999, background: 'rgba(124,131,219,0.12)', border: '1px solid rgba(124,131,219,0.25)', fontSize: 12, color: '#B9BDF0', animation: 'thinkingPillIn 260ms ease', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
-              {q}
-            </span>
-          ))}
-          {live && <span style={{ fontSize: 12, color: '#8A8A86' }}>scanning<i style={{ fontStyle: 'normal', animation: 'thinkingDots 1.2s infinite' }}>.</i><i style={{ fontStyle: 'normal', animation: 'thinkingDots 1.2s infinite .2s' }}>.</i><i style={{ fontStyle: 'normal', animation: 'thinkingDots 1.2s infinite .4s' }}>.</i></span>}
-        </div>
-      )}
     </div>
   )
 }
@@ -261,11 +244,12 @@ export default function ThinkingPanel({ steps, streaming, sources }) {
 
   if (!streaming && steps.length === 0 && !(sources && sources.length)) return null
 
-  const visible = steps.filter((s) => !isSourceSummary(s.text))
-  const currentText = visible.length ? prettyStep(visible[visible.length - 1].text) : null
+  const visible = steps.filter((s) => !isSourceSummary(s.text) && !/^Searching/i.test(s.text || ''))
+  const _st = steps.filter((s) => !isSourceSummary(s.text)); const currentText = _st.length ? prettyStep(_st[_st.length - 1].text) : null
   const lastNote = [...steps].reverse().find((s) => s.detail)
   const queries = queriesFromSteps(steps)
 
+  if (!streaming) return null
   if (!streaming) {
     return (
       <div style={{ marginBottom: 10, userSelect: 'none' }}>
@@ -280,12 +264,12 @@ export default function ThinkingPanel({ steps, streaming, sources }) {
           <div style={{ marginTop: 8, paddingLeft: 4, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div>
               <BrowserStrip sources={allSources} shownCount={allSources.length} live={false} queries={queries} />
-              <CardList sources={allSources.filter((s) => s.snippet)} max={6} />
+              
             </div>
             {visible.map((s, i) => (
               <div key={i}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Check size={12} color="#7C83DB" style={{ flexShrink: 0 }} />
+                  
                   <span style={{ fontSize: 13, color: '#B8B8B4', lineHeight: 1.5 }}>{prettyStep(s.text)}</span>
                 </div>
                 {s.detail && <div style={{ paddingLeft: 20 }}><Note text={s.detail} /></div>}
@@ -293,12 +277,12 @@ export default function ThinkingPanel({ steps, streaming, sources }) {
               </div>
             ))}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Check size={12} color="#7C83DB" style={{ flexShrink: 0 }} />
+              
               <span style={{ fontSize: 13, color: '#8A8A86' }}>Finished</span>
             </div>
           </div>
         ) : (
-          <PillRow sources={allSources} />
+          null
         )}
       </div>
     )
@@ -310,16 +294,10 @@ export default function ThinkingPanel({ steps, streaming, sources }) {
     <div style={{ marginBottom: 10, userSelect: 'none' }}>
       <style>{KEYFRAMES}</style>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden' }}>
-        <OrbitLoader size={20} />
+        <Search size={14} style={{ color: '#8A8A86', flexShrink: 0 }} />
         <MorphingStatusLine text={currentText || (elapsed > 0 ? `Thinking for ${elapsed}s` : 'Thinking...')} />
       </div>
-      <div style={{ paddingLeft: 28 }}>
-        {lastNote && <Note text={lastNote.detail} typed />}
-        {(allSources.length > 0 || queries.length > 0) && (
-          <BrowserStrip sources={allSources} shownCount={shownCount} live={true} queries={queries} />
-        )}
-        <CardList sources={liveCards} max={4} />
-      </div>
+      <div style={{ paddingLeft: 22 }}><PillRow sources={allSources.slice(0, Math.min(shownCount, 12))} /></div>
     </div>
   )
 }

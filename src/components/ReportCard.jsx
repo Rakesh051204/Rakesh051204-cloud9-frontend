@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { addToLibrary } from '../lib/library';
 
-const FILES = [['Word', 'docx'], ['PDF', 'pdf'], ['Excel', 'xlsx']];
+const FILES = [['Word', 'docx'], ['PDF', 'pdf'], ['Excel', 'xlsx'], ['ZIP', 'zip']];
 const FONT = 'Segoe UI, Arial, sans-serif';
 
 function FileLogo({ type, size = 22 }) {
@@ -23,6 +24,18 @@ function FileLogo({ type, size = 22 }) {
       <text x="16" y="23" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#fff" fontFamily={FONT}>PDF</text>
     </svg>
   );
+  if (type === 'zip') return (
+    <svg width={s} height={s} viewBox="0 0 32 32">
+      <path d="M7 2h14l7 7v19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#f5a623" />
+      <path d="M21 2l7 7h-5a2 2 0 0 1-2-2z" fill="#fcd48a" />
+      <rect x="14" y="4" width="4" height="2.4" fill="#fff" />
+      <rect x="14" y="8.4" width="4" height="2.4" fill="#fff" />
+      <rect x="14" y="12.8" width="4" height="2.4" fill="#fff" />
+      <rect x="13" y="17" width="6" height="7" rx="1.5" fill="#fff" />
+      <rect x="15" y="19" width="2" height="3" rx="1" fill="#f5a623" />
+    </svg>
+  );
+
   return (
     <svg width={s} height={s} viewBox="0 0 32 32">
       <rect x="10" y="3" width="19" height="26" rx="3" fill="#fff" />
@@ -128,6 +141,14 @@ export default function ReportCard({ report }) {
     return () => { r.style.marginRight = '0px'; };
   }, [open, full, w]);
 
+  useEffect(() => {
+    if (!report || !report.rows || !report.rows.length || !report.files) return;
+    const b = (report.title || 'report').replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
+    [['docx', 'doc'], ['pdf', 'pdf'], ['xlsx', 'sheet']].forEach(([ext, kind]) => {
+      if (report.files[ext]) addToLibrary({ name: b + '.' + ext, kind: kind, source: report.title || 'Report', url: report.files[ext] });
+    });
+  }, [report && report.title]);
+
   if (!report || !report.rows || !report.rows.length) return null;
   const f = report.files || {};
   const base = (report.title || 'report').replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
@@ -135,7 +156,7 @@ export default function ReportCard({ report }) {
 
   const panelStyle = full
     ? { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, width: '100vw' }
-    : { position: 'fixed', top: 0, right: 0, bottom: 0, width: window.innerWidth >= 1000 ? w : 'min(440px,100vw)', borderLeft: '1px solid #2f2f2f', boxShadow: '-8px 0 30px rgba(0,0,0,.4)' };
+    : { position: 'fixed', top: 10, right: 10, bottom: 10, borderRadius: 16, clipPath: 'inset(0 round 16px)', width: window.innerWidth >= 1000 ? w : 'min(440px,100vw)', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '-8px 0 30px rgba(0,0,0,.4)' };
 
   return (
     <>
@@ -183,7 +204,7 @@ export default function ReportCard({ report }) {
               </div>
             </div>
             {full && side && (
-              <div style={{ width: 240, borderLeft: '1px solid #2a2a2a', padding: 14, overflowY: 'auto' }}>
+              <div style={{ width: 240, border: '1px solid rgba(255,255,255,0.12)', padding: 14, overflowY: 'auto' }}>
                 <div style={{ color: '#9ca3af', fontSize: 12, fontWeight: 600, marginBottom: 10 }}>Files in this task</div>
                 {FILES.map(([name, key]) => (
                   <a key={key} href={f[key]} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 6px', borderRadius: 8, textDecoration: 'none', color: '#e5e7eb', fontSize: 13 }}>

@@ -1,17 +1,9 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import Layout from '../components/Layout';
 import ConnectorsPage from '../components/ConnectorsPage';
 
 export default function Plugins() {
-  const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('plugins');
-
-  const handleNewChat = () => navigate('/');
-
   return (
-    <Layout activeTab={activeTab} setActiveTab={setActiveTab} onNewChat={handleNewChat}>
+    <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 py-8">
       <ConnectorsPage />
-    </Layout>
+    </div>
   );
 }

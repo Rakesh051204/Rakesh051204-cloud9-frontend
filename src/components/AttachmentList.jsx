@@ -12,12 +12,12 @@ export default function AttachmentList({ attachments }) {
         {attachments.map((att, i) => {
           const name = att.name || att.originalName || "file";
           const mime = att.mimetype || att.mimeType || att.type || "";
-          const src = att.url || att.previewUrl || att.thumb || att.src || att.dataUrl || "";
+          const noKeep = /^(video|audio)/.test(String(att.type || "")) || /^(video|audio)\//.test(mime); const srv = att.id && !noKeep ? "http://localhost:3001/api/files/" + att.id : ""; const src = srv || att.url || att.previewUrl || att.thumb || att.src || att.dataUrl || "";
           const isImg = (mime.startsWith("image/") || att.type === "image" || /\.(png|jpe?g|gif|webp|bmp)$/i.test(name)) && src;
           if (isImg) {
             return (
               <img
-                key={i} src={src} alt={name} onClick={() => setPreview(att)}
+                key={i} src={src} alt={name} onClick={() => setPreview(srv ? { ...att, url: srv } : att)}
                 style={{ height: 120, maxWidth: 220, objectFit: "cover", borderRadius: 12, cursor: "pointer", border: "1px solid rgba(255,255,255,0.1)" }}
               />
             );
@@ -25,7 +25,7 @@ export default function AttachmentList({ attachments }) {
           const kind = getFileKind(name, mime);
           return (
             <button
-              key={i} onClick={() => setPreview(att)}
+              key={i} onClick={() => setPreview(srv ? { ...att, url: srv } : att)}
               style={{
                 display: "flex", alignItems: "center", gap: 10, padding: "8px 12px 8px 8px",
                 background: "#1c1c1b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12,

@@ -1,206 +1,167 @@
-import Layout from '../components/Layout';
 import { useState, useEffect } from 'react';
-import { Search, Trash2, FileText, BookOpen, FolderOpen, Calendar, Clock, X, Eye } from 'lucide-react';
+import { Search, Trash2, FolderOpen, X, ExternalLink, FileText, FileSpreadsheet, Presentation, Image as ImageIcon, Video, Music, File as FileIcon } from 'lucide-react';
 
-const API_BASE = 'http://localhost:3001';
+const TABS = [
+  ['all', 'All'], ['text', 'Text & PDF'], ['slides', 'Slides'], ['sheet', 'Spreadsheets'],
+  ['image', 'Images'], ['video', 'Videos'], ['audio', 'Audio'], ['other', 'Others'],
+];
+
+const KIND_STYLE = {
+  pdf:    { tab: 'text',  icon: FileText,        color: 'bg-red-500/15 text-red-400' },
+  doc:    { tab: 'text',  icon: FileText,        color: 'bg-blue-500/15 text-blue-400' },
+  sheet:  { tab: 'sheet', icon: FileSpreadsheet, color: 'bg-green-500/15 text-green-400' },
+  slides: { tab: 'slides',icon: Presentation,    color: 'bg-orange-500/15 text-orange-400' },
+  image:  { tab: 'image', icon: ImageIcon,       color: 'bg-purple-500/15 text-purple-400' },
+  video:  { tab: 'video', icon: Video,           color: 'bg-pink-500/15 text-pink-400' },
+  audio:  { tab: 'audio', icon: Music,           color: 'bg-cyan-500/15 text-cyan-400' },
+  other:  { tab: 'other', icon: FileIcon,        color: 'bg-gray-500/15 text-gray-400' },
+};
+
+const kindFromName = (n = '') => {
+  const e = n.split('.').pop().toLowerCase();
+  if (e === 'pdf') return 'pdf';
+  if (['doc', 'docx', 'txt', 'md', 'rtf', 'tex'].includes(e)) return 'doc';
+  if (['csv', 'xls', 'xlsx', 'tsv'].includes(e)) return 'sheet';
+  if (['ppt', 'pptx'].includes(e)) return 'slides';
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(e)) return 'image';
+  if (['mp4', 'mov', 'webm', 'mkv'].includes(e)) return 'video';
+  if (['mp3', 'wav', 'm4a', 'ogg'].includes(e)) return 'audio';
+  return 'other';
+};
+
+// accepts old Awry items and new addToLibrary items
+const normalize = (i) => {
+  if (i.kind) return { ...i, kind: KIND_STYLE[i.kind] ? i.kind : kindFromName(i.name) };
+  if (i.type) {
+    const label = i.type === 'ad' ? 'Ad' : i.type === 'app' ? 'App UI' : 'Image';
+    return { ...i, kind: 'image', name: (i.type === 'ad' && i.headline) ? i.headline : i.prompt, source: `${label} made by Awry` };
+  }
+  return { ...i, kind: kindFromName(i.name) };
+};
+
+const load = () => {
+  try { return JSON.parse(localStorage.getItem('awry_library') || '[]').map(normalize); } catch { return []; }
+};
+
+const dayLabel = (ts) => {
+  const d = new Date(ts);
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+};
 
 export default function Library() {
-  const [activeTab, setActiveTab] = useState('library');
-  const [recentSearches, setRecentSearches] = useState([]);
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedItem, setSelectedItem] = useState(null);
-
-  const sessionId = localStorage.getItem('stoic_session_id') || 'anonymous';
-
-  // ----- FETCH ITEMS -----
-  const fetchItems = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`${API_BASE}/library?sessionId=${sessionId}`);
-      const data = await res.json();
-      setItems(data.items || []);
-    } catch (error) {
-      console.error('Failed to fetch library items:', error);
-    }
-    setLoading(false);
-  };
+  const [items, setItems] = useState(load());
+  const [tab, setTab] = useState('all');
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(null);
 
   useEffect(() => {
-    fetchItems();
+    const refresh = () => setItems(load());
+    window.addEventListener('awry-library', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('awry-library', refresh);
+      window.removeEventListener('storage', refresh);
+    };
   }, []);
 
-  // ----- DELETE ITEM -----
-  const handleDeleteItem = async (id) => {
-    if (!confirm('Delete this item from library?')) return;
+  const remove = (id) => {
     try {
-      await fetch(`${API_BASE}/library/${id}?sessionId=${sessionId}`, {
-        method: 'DELETE',
-      });
-      await fetchItems();
-    } catch (error) {
-      console.error('Delete error:', error);
-      alert('Failed to delete item.');
-    }
+      const raw = JSON.parse(localStorage.getItem('awry_library') || '[]').filter((i) => i.id !== id);
+      localStorage.setItem('awry_library', JSON.stringify(raw));
+    } catch (e) { console.error(e); }
+    setItems(load());
+    setOpen(null);
   };
 
-  // ----- FILTER ITEMS -----
-  const filteredItems = items.filter(item =>
-    item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (item.description && item.description.toLowerCase().includes(searchQuery.toLowerCase()))
+  const shown = items.filter((i) =>
+    (tab === 'all' || KIND_STYLE[i.kind].tab === tab) &&
+    (!q.trim() || ((i.name || '') + ' ' + (i.source || '')).toLowerCase().includes(q.toLowerCase()))
   );
 
-  const getIcon = (type) => {
-    switch(type) {
-      case 'note': return <BookOpen size={18} className="text-secondary" />;
-      case 'project': return <FolderOpen size={18} className="text-secondary" />;
-      case 'file': return <FileText size={18} className="text-secondary" />;
-      default: return <FileText size={18} className="text-secondary" />;
-    }
+  const groups = [];
+  shown.forEach((i) => {
+    const label = dayLabel(i.createdAt);
+    let g = groups.find((x) => x.label === label);
+    if (!g) { g = { label, list: [] }; groups.push(g); }
+    g.list.push(i);
+  });
+
+  const click = (i) => {
+    if (i.kind === 'image') setOpen(i);
+    else if (i.url) window.open(i.url, '_blank');
   };
 
   return (
-    <Layout
-      activeTab={activeTab}
-      setActiveTab={setActiveTab}
-      recentSearches={recentSearches}
-      onNewChat={() => window.location.href = '/'}
-    >
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 px-2 sm:px-0">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-serif font-bold text-primary">Library</h1>
-          <p className="text-secondary text-sm mt-1">Your saved conversations, projects, and files.</p>
+    <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 py-6">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-lg font-semibold text-primary">Library</h1>
+      </div>
+
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <div className="flex gap-1 overflow-x-auto">
+          {TABS.map(([id, label]) => (
+            <button key={id} onClick={() => setTab(id)}
+              className={`px-3 py-1 rounded-md text-xs whitespace-nowrap ${tab === id ? 'bg-surface text-primary font-medium border border-border' : 'text-secondary hover:text-primary'}`}>
+              {label}
+            </button>
+          ))}
         </div>
-        <div className="relative w-full sm:w-64">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-secondary/60" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search library..."
-            className="w-full bg-surface border border-border rounded-lg pl-9 pr-4 py-2 text-sm text-primary placeholder-secondary/60 outline-none focus:ring-2 focus:ring-accent/30"
-          />
+        <div className="relative w-36 sm:w-52 flex-shrink-0">
+          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-secondary" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search files"
+            className="w-full bg-transparent border border-border rounded-md pl-8 pr-2 py-1 text-xs text-primary placeholder-secondary/70 outline-none focus:border-secondary" />
         </div>
       </div>
 
-      {/* Item List */}
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="flex gap-2">
-            <span className="w-2 h-2 bg-accent rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
-            <span className="w-2 h-2 bg-accent rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
-            <span className="w-2 h-2 bg-accent rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
-          </div>
-        </div>
-      ) : filteredItems.length === 0 ? (
-        <div className="text-center py-12 sm:py-16 bg-surface border border-border rounded-xl px-4">
-          <FileText size={48} className="mx-auto text-secondary/30 mb-4" />
-          <p className="text-secondary">
-            {searchQuery ? 'No items match your search.' : 'Your library is empty.'}
-          </p>
-          {!searchQuery && (
-            <p className="text-sm text-secondary/60 mt-2">
-              Save conversations, projects, and files here.
-            </p>
-          )}
+      {groups.length === 0 ? (
+        <div className="mt-24 text-center text-secondary">
+          <FolderOpen size={40} className="mx-auto mb-3 opacity-40" />
+          <p className="text-sm">No files yet.</p>
+          <p className="text-xs mt-1 opacity-70">Files Stoic and Awry create will show up here.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 px-2 sm:px-0">
-          {filteredItems.map((item) => (
-            <div
-              key={item.id}
-              className="bg-surface border border-border rounded-xl p-4 sm:p-5 shadow-card hover:shadow-soft transition-shadow"
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex items-start gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-                    {getIcon(item.type)}
+        groups.map((g) => (
+          <div key={g.label} className="mt-5">
+            <h2 className="text-xs text-secondary mb-1 px-2">{g.label} <span className="opacity-60">({g.list.length})</span></h2>
+            {g.list.map((i) => {
+              const st = KIND_STYLE[i.kind];
+              const I = st.icon;
+              return (
+                <div key={i.id} onClick={() => click(i)}
+                  className="group flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-surface cursor-pointer">
+                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${st.color}`}>
+                    <I size={17} />
                   </div>
-                  <div className="min-w-0">
-                    <h3 className="text-base sm:text-lg font-semibold text-primary truncate">{item.title}</h3>
-                    {item.description && (
-                      <p className="text-sm text-secondary mt-0.5 line-clamp-2">{item.description}</p>
-                    )}
-                    <div className="flex items-center gap-2 mt-1.5 text-xs text-secondary/60">
-                      <Clock size={12} />
-                      <span>{new Date(item.createdAt).toLocaleDateString()}</span>
-                      {item.type && (
-                        <span className="px-2 py-0.5 bg-background border border-border rounded-full">
-                          {item.type}
-                        </span>
-                      )}
-                    </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-primary truncate">{i.name}</p>
+                    <p className="text-xs text-secondary truncate">{i.source}</p>
                   </div>
-                </div>
-                <div className="flex items-center gap-1 ml-2">
-                  <button
-                    onClick={() => setSelectedItem(item)}
-                    className="p-1.5 rounded-lg hover:bg-surface-hover text-secondary hover:text-primary transition-colors"
-                    title="View details"
-                  >
-                    <Eye size={17} />
-                  </button>
-                  <button
-                    onClick={() => handleDeleteItem(item.id)}
-                    className="p-1.5 rounded-lg hover:bg-red-500/10 text-secondary hover:text-red-500 transition-colors"
-                    title="Delete item"
-                  >
-                    <Trash2 size={17} />
+                  <span className="text-xs text-secondary flex-shrink-0">
+                    {new Date(i.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                  <button onClick={(e) => { e.stopPropagation(); remove(i.id); }}
+                    className="p-1.5 rounded-lg text-secondary opacity-0 group-hover:opacity-100 hover:text-red-500 hover:bg-red-500/10">
+                    <Trash2 size={14} />
                   </button>
                 </div>
-              </div>
-            </div>
-          ))}
-        </div>
+              );
+            })}
+          </div>
+        ))
       )}
 
-      {/* Detail Modal */}
-      {selectedItem && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-surface rounded-2xl max-w-md w-full border border-border shadow-soft p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <h3 className="text-xl sm:text-2xl font-serif font-semibold text-primary">{selectedItem.title}</h3>
-                <p className="text-xs text-secondary/60 mt-1">
-                  {new Date(selectedItem.createdAt).toLocaleString()}
-                </p>
-              </div>
-              <button onClick={() => setSelectedItem(null)} className="text-secondary hover:text-primary">
-                <X size={24} />
-              </button>
-            </div>
-            {selectedItem.description && (
-              <div className="bg-background border border-border rounded-lg p-4 mb-4">
-                <p className="text-sm text-secondary leading-relaxed">{selectedItem.description}</p>
-              </div>
-            )}
-            {selectedItem.content && (
-              <div className="bg-background border border-border rounded-lg p-4 mb-4 max-h-60 overflow-y-auto">
-                <pre className="text-sm text-secondary/80 whitespace-pre-wrap font-mono">{selectedItem.content}</pre>
-              </div>
-            )}
-            <div className="flex gap-2 flex-wrap">
-              {selectedItem.type && (
-                <span className="text-xs px-2 py-1 bg-accent/10 text-accent rounded-full">{selectedItem.type}</span>
-              )}
-              <span className="text-xs px-2 py-1 bg-background border border-border rounded-full text-secondary/60">
-                ID: {selectedItem.id}
-              </span>
-            </div>
-            <button
-              onClick={() => {
-                handleDeleteItem(selectedItem.id);
-                setSelectedItem(null);
-              }}
-              className="mt-4 w-full py-2 bg-red-500/10 text-red-500 rounded-lg font-medium hover:bg-red-500/20 transition-colors"
-            >
-              Delete Item
-            </button>
+      {open && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setOpen(null)}>
+          <div className="relative max-w-xl w-full bg-surface border border-border rounded-2xl p-4" onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => setOpen(null)} className="absolute top-3 right-3 text-secondary hover:text-primary"><X size={22} /></button>
+            <img src={open.url} alt={open.name} className="mx-auto max-h-[70vh] rounded-xl" />
+            <p className="mt-3 text-sm text-primary">{open.name}</p>
+            <a href={open.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 mt-2 text-xs text-[#0866FF] hover:underline">
+              <ExternalLink size={13} /> Open full size
+            </a>
           </div>
         </div>
       )}
-    </Layout>
+    </div>
   );
 }

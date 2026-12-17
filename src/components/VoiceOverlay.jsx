@@ -1,8 +1,12 @@
+import "./micSounds";
+import { showCallFeedback } from "./CallFeedbackHost";
 import { useState, useRef, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { X, Mic, Square, Settings, ChevronDown, Check, Play } from "lucide-react";
 import { getDailyAccent } from "../utils/dailyAccent";
 import { getDailyPitchRatio } from "../utils/dailySound";
 
+import VoiceOrb from "./VoiceOrb";
 const API_BASE = "http://localhost:3001";
 
 // ─── Languages ────────────────────────────────────────────────────────
@@ -37,6 +41,26 @@ const TONES = [
   { id: "austin", label: "Austin", color: "#5CA9D6", voice: "austin" },
   { id: "daniel", label: "Daniel", color: "#7C83DB", voice: "daniel" },
   { id: "troy", label: "Troy", color: "#5FBFA0", voice: "troy" },
+  { id: "en-US-AriaNeural", label: "Aria", color: "#E08FA6", voice: "en-US-AriaNeural", desc: "Female voice, English (US)" },
+  { id: "en-US-JennyNeural", label: "Jenny", color: "#D9B45C", voice: "en-US-JennyNeural", desc: "Female voice, English (US)" },
+  { id: "en-US-AvaNeural", label: "Ava", color: "#9B7ED9", voice: "en-US-AvaNeural", desc: "Female voice, English (US)" },
+  { id: "en-US-EmmaNeural", label: "Emma", color: "#E08FA6", voice: "en-US-EmmaNeural", desc: "Female voice, English (US)" },
+  { id: "en-US-MichelleNeural", label: "Michelle", color: "#D9B45C", voice: "en-US-MichelleNeural", desc: "Female voice, English (US)" },
+  { id: "en-GB-SoniaNeural", label: "Sonia", color: "#9B7ED9", voice: "en-GB-SoniaNeural", desc: "Female voice, English (UK)" },
+  { id: "en-AU-NatashaNeural", label: "Natasha", color: "#E08FA6", voice: "en-AU-NatashaNeural", desc: "Female voice, English (AU)" },
+  { id: "en-IN-NeerjaNeural", label: "Neerja", color: "#D9B45C", voice: "en-IN-NeerjaNeural", desc: "Female voice, English (India)" },
+  { id: "ta-IN-PallaviNeural", label: "Pallavi", color: "#9B7ED9", voice: "ta-IN-PallaviNeural", desc: "Female voice, Tamil" },
+  { id: "en-US-GuyNeural", label: "Guy", color: "#5CA9D6", voice: "en-US-GuyNeural", desc: "Male voice, English (US)" },
+  { id: "en-US-DavisNeural", label: "Davis", color: "#7C83DB", voice: "en-US-DavisNeural", desc: "Male voice, English (US)" },
+  { id: "en-US-AndrewNeural", label: "Andrew", color: "#5FBFA0", voice: "en-US-AndrewNeural", desc: "Male voice, English (US)" },
+  { id: "en-US-BrianNeural", label: "Brian", color: "#5CA9D6", voice: "en-US-BrianNeural", desc: "Male voice, English (US)" },
+  { id: "en-US-ChristopherNeural", label: "Christopher", color: "#7C83DB", voice: "en-US-ChristopherNeural", desc: "Male voice, English (US)" },
+  { id: "en-US-EricNeural", label: "Eric", color: "#5FBFA0", voice: "en-US-EricNeural", desc: "Male voice, English (US)" },
+  { id: "en-US-RogerNeural", label: "Roger", color: "#5CA9D6", voice: "en-US-RogerNeural", desc: "Male voice, English (US)" },
+  { id: "en-GB-RyanNeural", label: "Ryan", color: "#7C83DB", voice: "en-GB-RyanNeural", desc: "Male voice, English (UK)" },
+  { id: "en-AU-WilliamNeural", label: "William", color: "#5FBFA0", voice: "en-AU-WilliamNeural", desc: "Male voice, English (AU)" },
+  { id: "en-IN-PrabhatNeural", label: "Prabhat", color: "#5CA9D6", voice: "en-IN-PrabhatNeural", desc: "Male voice, English (India)" },
+  { id: "ta-IN-ValluvarNeural", label: "Valluvar", color: "#7C83DB", voice: "ta-IN-ValluvarNeural", desc: "Male voice, Tamil" },
 ];
 
 // ─── SONAR BURST ──────────────────────────────────────────────────────
@@ -367,6 +391,127 @@ async function consumeSSE(response, onEvent) {
   }
 }
 
+const VOICE_DESC = { diana: "Female voice", autumn: "Female voice", hannah: "Female voice", austin: "Male voice", daniel: "Male voice", troy: "Male voice" }; TONES.forEach((t) => { if (t.desc) VOICE_DESC[t.id] = t.desc; });
+const VOICE_SPEEDS = [0.8, 1, 1.1, 1.25, 1.5];
+
+function VoiceDotWave({ state, color }) {
+  const ref = useRef(null);
+  const stRef = useRef(state);
+  const lvRef = useRef(0);
+  stRef.current = state;
+
+  useEffect(() => {
+    if (state !== "listening") return undefined;
+    let stream = null, ac = null, raf = 0, dead = false;
+    (async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (dead) { stream.getTracks().forEach((x) => x.stop()); return; }
+        const AC = window.AudioContext || window.webkitAudioContext;
+        ac = new AC();
+        const an = ac.createAnalyser();
+        an.fftSize = 256;
+        ac.createMediaStreamSource(stream).connect(an);
+        const buf = new Uint8Array(an.frequencyBinCount);
+        const tick = () => {
+          an.getByteTimeDomainData(buf);
+          let m = 0;
+          for (let i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128));
+          lvRef.current = Math.min(1, m / 50);
+          raf = requestAnimationFrame(tick);
+        };
+        tick();
+      } catch (e) {}
+    })();
+    return () => {
+      dead = true;
+      cancelAnimationFrame(raf);
+      if (stream) stream.getTracks().forEach((x) => x.stop());
+      if (ac) ac.close().catch(() => {});
+    };
+  }, [state === "listening"]);
+
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return undefined;
+    const ctx = cv.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const fit = () => {
+      const r = cv.getBoundingClientRect();
+      cv.width = Math.max(1, Math.floor(r.width * dpr));
+      cv.height = Math.max(1, Math.floor(r.height * dpr));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    let raf = 0, t = 0, amp = 0;
+    const draw = () => {
+      t += 0.045;
+      const s = stRef.current;
+      let target = 0;
+      if (s === "listening") target = 0.12 + lvRef.current * 0.9;
+      else if (s === "speaking") target = 0.35 + 0.3 * Math.abs(Math.sin(t * 2.3));
+      else if (s === "thinking") target = 0.12 + 0.08 * Math.sin(t * 3);
+      amp += (target - amp) * 0.15;
+      const W = cv.width, H = cv.height, mid = H / 2, gap = 6 * dpr;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = color;
+      for (let x = gap / 2; x < W; x += gap) {
+        const env = 0.5 + 0.5 * Math.sin(x / (22 * dpr) + t * 2) * Math.cos(x / (57 * dpr) - t);
+        const h = amp * env * (H / 2 - 2 * dpr);
+            ctx.globalAlpha = 0.75; ctx.beginPath(); ctx.arc(x, mid, 1 * dpr, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1;
+        for (let y = 0; y <= h; y += 4 * dpr) {
+          ctx.beginPath(); ctx.arc(x, mid - y, 1 * dpr, 0, 6.2832); ctx.fill();
+          if (y > 0) { ctx.beginPath(); ctx.arc(x, mid + y, 1 * dpr, 0, 6.2832); ctx.fill(); }
+        }
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", fit); };
+  }, [color]);
+
+  return <canvas ref={ref} style={{ flex: 1, minWidth: 0, width: "100%", height: 32 }} />;
+}
+
+function VoiceDotCloud({ state, color }) {
+  const ref = useRef(null);
+  const stRef = useRef(state);
+  stRef.current = state;
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return undefined;
+    const ctx = cv.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const S = 46;
+    cv.width = S * dpr;
+    cv.height = S * dpr;
+    const pts = [];
+    for (let i = 0; i < 70; i++) {
+      pts.push({ a: Math.random() * 6.2832, r: Math.sqrt(Math.random()) * 19, ph: Math.random() * 6.2832, sz: 0.8 + Math.random() * 1.1 });
+    }
+    let raf = 0, t = 0;
+    const draw = () => {
+      t += 0.03;
+      const s = stRef.current;
+      const j = s === "listening" ? 2.6 : s === "speaking" ? 3.2 : s === "thinking" ? 1.6 : 0.6;
+      const spin = s === "thinking" ? t * 1.2 : 0;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = color;
+      pts.forEach((p) => {
+        const a = p.a + spin;
+        const wob = Math.sin(t * 2 + p.ph) * j;
+        const x = S / 2 + Math.cos(a) * (p.r + wob);
+        const y = S / 2 + Math.sin(a) * (p.r + wob * 0.8);
+        ctx.beginPath(); ctx.arc(x * dpr, y * dpr, p.sz * dpr, 0, 6.2832); ctx.fill();
+      });
+      raf = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(raf);
+  }, [color]);
+  return <canvas ref={ref} style={{ width: 46, height: 46, flexShrink: 0 }} />;
+}
+
 export default function VoiceOverlay({ onClose, onSend }) {
   const [isListening, setIsListening] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
@@ -399,10 +544,10 @@ export default function VoiceOverlay({ onClose, onSend }) {
   const selectTone = (t) => {
     setTone(t);
     setBurst({ color: t.color, id: Date.now() });
-    playTone(500 + TONES.indexOf(t) * 30, 90);
+    setTimeout(() => { try { previewVoice(t); } catch (e) {} }, 0);
   };
 
-  const playTone = (freq, duration = 100) => {
+  const playTone = (freq, duration = 100) => { if (window.__stoicMicSound && window.__stoicMicSound("voice", freq)) return;
     try {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       const osc = ctx.createOscillator();
@@ -425,66 +570,198 @@ export default function VoiceOverlay({ onClose, onSend }) {
   // API did, so this is an approximation — still far better than no
   // sync at all).
   const speak = async (text) => {
-    if (!text || !text.trim()) return;
-    stopSpeaking();
-    setTtsError(null);
-    setSpokenCaption("");
-    setIsThinking(false);
-    setIsSpeaking(true);
+        if (!text || !text.trim()) return;
+        stopSpeaking();
+        const tok = window.__speakTok;
+        setTtsError(null);
+        setSpokenCaption("");
+        setIsThinking(false);
+        setIsSpeaking(true);
 
+        const sentences = text.replace(/\s+/g, " ").trim().match(/[^.!?\u2026]+[.!?\u2026]*\s*/g) || [text];
+        const chunks = [];
+        let cur = "";
+        for (const s of sentences) {
+          if (s.length > 180) {
+            if (cur.trim()) { chunks.push(cur.trim()); cur = ""; }
+            (s.match(/.{1,170}(\s|$)/g) || [s]).forEach((x) => { if (x.trim()) chunks.push(x.trim()); });
+          } else {
+            if (cur && (cur + s).length > 180) { chunks.push(cur.trim()); cur = ""; }
+            cur += s;
+          }
+        }
+        if (cur.trim()) chunks.push(cur.trim());
+            if (chunks.length && chunks[0].length > 70) { const _m = chunks[0].match(/^(.{25,70}?[,;:.!?])\s+(.+)$/s); if (_m) chunks.splice(0, 1, _m[1], _m[2]); }
+
+        const fetchChunk = async (t2) => {
+          const res = await fetch(`${API_BASE}/api/voice/speak`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: t2, voice: tone.voice, speed: 1.0 }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || `TTS request failed (${res.status})`);
+          }
+          return URL.createObjectURL(await res.blob());
+        };
+
+        try {
+          let said = "";
+          let nextP = fetchChunk(chunks[0]);
+          for (let i = 0; i < chunks.length; i++) {
+            const url = await nextP;
+            if (window.__speakTok !== tok) { URL.revokeObjectURL(url); return; }
+            nextP = i + 1 < chunks.length ? fetchChunk(chunks[i + 1]) : null;
+            if (nextP) nextP.catch(() => {});
+            const audio = new Audio(url);
+            audioRef.current = audio;
+            try { audio.playbackRate = window.__voiceSpeed || 1; } catch (e) {}
+            await new Promise((resolve, reject) => {
+              audio.onloadedmetadata = () => {
+                if (i === 0) playTone(520, 100);
+                const words = chunks[i].split(/\s+/);
+                const perWordMs = Math.max(((audio.duration || 1) * 1000) / (window.__voiceSpeed || 1), 400) / words.length;
+                let w = 0;
+                clearInterval(captionTimerRef.current);
+                captionTimerRef.current = setInterval(() => {
+                  w += 1;
+                  setSpokenCaption((said + " " + words.slice(0, w).join(" ")).trim());
+                  if (w >= words.length) clearInterval(captionTimerRef.current);
+                }, perWordMs);
+              };
+              audio.onended = () => { clearInterval(captionTimerRef.current); URL.revokeObjectURL(url); resolve(); };
+              audio.onerror = () => { clearInterval(captionTimerRef.current); reject(new Error("Playback failed.")); };
+              audio.play().catch(reject);
+            });
+            said = (said + " " + chunks[i]).trim();
+            setSpokenCaption(said);
+            if (window.__speakTok !== tok) return;
+          }
+          setIsSpeaking(false);
+          playTone(340, 80);
+          setTimeout(() => { try { startRef.current && startRef.current(); } catch (e) {} }, 500);
+        } catch (error) {
+          if (window.__speakTok !== tok) return;
+          console.error("[VoiceOverlay] TTS error:", error);
+          setIsSpeaking(false);
+          setTtsError(error.message || "Couldn't reach the voice engine.");
+        }
+      };
+
+      const startStreamSpeak = () => {
+  window.__speakTok = (window.__speakTok || 0) + 1;
+  const tok = window.__speakTok;
+  const q = [];
+  let pend = "", acc = "", first = true, ended = false, running = false, said = "", started = false;
+  setTtsError(null); setSpokenCaption("");
+  const clean = (s) => s
+    .replace(/\[\[(?:cite|img):[^\]]*\]\]/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[*`#]+/g, "")
+    .replace(/^\s*[-\u2022]\s+/gm, "");
+  const fetchChunk = async (t2) => {
+    const res = await fetch(`${API_BASE}/api/voice/speak`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: t2, voice: tone.voice, speed: 1.0 }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `TTS request failed (${res.status})`);
+    }
+    return URL.createObjectURL(await res.blob());
+  };
+  const ensure = (it) => { if (it && !it.p) { it.p = fetchChunk(it.t); it.p.catch(() => {}); } };
+  const run = async () => {
+    if (running) return;
+    running = true;
     try {
-      const res = await fetch(`${API_BASE}/api/voice/speak`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, voice: tone.voice, speed: 1.0 }),
-      });
-
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || `TTS request failed (${res.status})`);
+      let n = 0;
+      while (true) {
+        if (window.__speakTok !== tok) return;
+        if (!q.length) { if (ended) break; await new Promise((r) => setTimeout(r, 40)); continue; }
+        const it = q.shift(); ensure(it); ensure(q[0]);
+        const url = await it.p;
+        if (window.__speakTok !== tok) { URL.revokeObjectURL(url); return; }
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        try { audio.playbackRate = window.__voiceSpeed || 1; } catch (e) {}
+        await new Promise((resolve, reject) => {
+          audio.onloadedmetadata = () => {
+            if (n === 0) playTone(520, 100);
+            const words = it.t.split(/\s+/);
+            const perWordMs = Math.max(((audio.duration || 1) * 1000) / (window.__voiceSpeed || 1), 400) / words.length;
+            let w = 0;
+            clearInterval(captionTimerRef.current);
+            captionTimerRef.current = setInterval(() => {
+              w += 1;
+              setSpokenCaption((said + " " + words.slice(0, w).join(" ")).trim());
+              if (w >= words.length) clearInterval(captionTimerRef.current);
+            }, perWordMs);
+          };
+          audio.onended = () => { clearInterval(captionTimerRef.current); URL.revokeObjectURL(url); resolve(); };
+          audio.onerror = () => { clearInterval(captionTimerRef.current); reject(new Error("Playback failed.")); };
+          audio.play().catch(reject);
+        });
+        said = (said + " " + it.t).trim();
+        setSpokenCaption(said);
+        n++;
       }
-
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audioRef.current = audio;
-
-      audio.onloadedmetadata = () => {
-        playTone(520, 100);
-        const words = text.split(/\s+/);
-        const totalMs = Math.max(audio.duration * 1000, 500);
-        const perWordMs = totalMs / words.length;
-        let i = 0;
-        captionTimerRef.current = setInterval(() => {
-          i += 1;
-          setSpokenCaption(words.slice(0, i).join(" "));
-          if (i >= words.length) clearInterval(captionTimerRef.current);
-        }, perWordMs);
-      };
-
-      audio.onended = () => {
-        clearInterval(captionTimerRef.current);
-        setSpokenCaption(text);
-        setIsSpeaking(false);
-        playTone(340, 80);
-        URL.revokeObjectURL(url);
-      };
-
-      audio.onerror = () => {
-        clearInterval(captionTimerRef.current);
-        setIsSpeaking(false);
-        setTtsError("Playback failed.");
-      };
-
-      await audio.play();
+      if (window.__speakTok !== tok) return;
+      setIsSpeaking(false);
+      playTone(340, 80);
+      setTimeout(() => { try { startRef.current && startRef.current(); } catch (e) {} }, 500);
     } catch (error) {
+      if (window.__speakTok !== tok) return;
       console.error("[VoiceOverlay] TTS error:", error);
       setIsSpeaking(false);
       setTtsError(error.message || "Couldn't reach the voice engine.");
     }
   };
-
-  const stopSpeaking = () => {
+  const emit = (t) => {
+    if (!/[\p{L}\p{N}]/u.test(t)) return;
+    const it = { t };
+    q.push(it);
+    if (q.length <= 2) ensure(it);
+    if (!started) { started = true; setIsThinking(false); setIsSpeaking(true); }
+    run();
+  };
+  const flush = () => { if (acc) { emit(acc); acc = ""; } first = false; };
+  const add = (s) => {
+    s = s.trim(); if (!s) return;
+    acc = (acc + " " + s).trim();
+    if (acc.length >= (first ? 12 : 60)) flush();
+  };
+  return {
+    feed: (tk) => {
+      pend += tk;
+      let hold = -1;
+      const o = pend.lastIndexOf("[[");
+      if (o > -1 && pend.indexOf("]]", o) === -1) hold = o;
+      else if (pend.endsWith("[")) hold = pend.length - 1;
+      else { const lw = pend.match(/\S*$/)[0]; if (/^https?:/i.test(lw)) hold = pend.length - lw.length; }
+      const tail = hold === -1 ? "" : pend.slice(hold);
+      let head = clean(hold === -1 ? pend : pend.slice(0, hold));
+      let m;
+      while ((m = head.match(/^[\s\S]*?(?:[.!?\u2026]["')\]]*\s|\n)/))) {
+        add(m[0]); head = head.slice(m[0].length);
+      }
+      if (head.length > 220) { const k = head.lastIndexOf(" ", 180); if (k > 40) { add(head.slice(0, k)); head = head.slice(k + 1); } }
+      pend = head + tail;
+    },
+    end: () => {
+      clean(pend).split(/\n+/).forEach(add);
+      pend = "";
+      flush();
+      ended = true;
+      if (!started) setIsThinking(false);
+      run();
+    },
+  };
+};
+          const stopSpeaking = () => { window.__speakTok = (window.__speakTok || 0) + 1;
     clearInterval(captionTimerRef.current);
     if (audioRef.current) {
       audioRef.current.pause();
@@ -504,12 +781,12 @@ export default function VoiceOverlay({ onClose, onSend }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          text: `Hi, I'm ${t.label}. This is what I sound like.`,
+          text: `Hi, I'm ${t.label}. How are you?`,
           voice: t.voice,
           speed: 1.0,
         }),
       });
-      if (!res.ok) throw new Error("Preview failed");
+      if (!res.ok) { const _e = await res.text().catch(() => ""); throw new Error("Preview failed (" + res.status + ") " + _e.slice(0, 120)); }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
@@ -519,15 +796,84 @@ export default function VoiceOverlay({ onClose, onSend }) {
       };
       await audio.play();
     } catch (e) {
-      console.error("[VoiceOverlay] preview error:", e);
+      console.error("[VoiceOverlay] preview error:", e); setTtsError(String((e && e.message) || e));
       setPreviewingId(null);
     }
   };
 
-  const startListening = () => {
+  const whisperRef = useRef(null);
+      const whisperListen = async () => {
+        if (whisperRef.current) return;
+        let stream = null, ac = null, raf = 0;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          ac = new (window.AudioContext || window.webkitAudioContext)();
+          const an = ac.createAnalyser();
+          an.fftSize = 256;
+          ac.createMediaStreamSource(stream).connect(an);
+          const buf = new Uint8Array(an.fftSize);
+          const rec = new MediaRecorder(stream);
+          const chunks = [];
+          let spoke = false, stopped = false, cancelled = false, lastVoice = Date.now();
+          rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+          const finish = () => { if (stopped) return; stopped = true; cancelAnimationFrame(raf); try { rec.stop(); } catch (e) {} };
+          rec.onstop = async () => {
+            try { stream.getTracks().forEach((x) => x.stop()); } catch (e) {}
+            try { ac.close(); } catch (e) {}
+            whisperRef.current = null;
+            setIsListening(false);
+            if (cancelled) return;
+            const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+            if (!spoke || blob.size < 1500) { setTtsError("Didn't catch that. Tap the mic and try again."); return; }
+            setIsThinking(true);
+            try {
+              const fd = new FormData();
+              fd.append("audio", blob, "voice.webm");
+              fd.append("language", String(currentLangCode || ""));
+              const r = await fetch(`${API_BASE}/api/transcribe`, { method: "POST", body: fd });
+              const j = await r.json();
+              if (!r.ok) throw new Error(j.error || "failed");
+              const text = String(j.text || "").trim();
+              if (!text) { setIsThinking(false); setTtsError("Didn't catch that. Tap the mic and try again."); return; }
+              setTranscript(text);
+              transcriptRef.current = text;
+              handleSendVoice(text);
+            } catch (e) {
+              console.error("Voice transcription failed:", e);
+              setIsThinking(false);
+              setTtsError("Voice transcription failed: " + ((e && e.message) || e));
+            }
+          };
+          whisperRef.current = { stop: finish, cancel: () => { cancelled = true; finish(); } };
+          setTtsError(null); setTranscript(""); transcriptRef.current = "";
+          rec.start();
+          setIsListening(true);
+          playTone(880);
+          const tick = () => {
+            if (!aliveRef.current) { cancelled = true; finish(); return; }
+            an.getByteTimeDomainData(buf);
+            let m = 0;
+            for (let i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128));
+            const now = Date.now();
+            if (m > 14) { spoke = true; lastVoice = now; }
+            if (spoke && now - lastVoice > 1000) { finish(); return; }
+            if (!spoke && now - lastVoice > 9000) { finish(); return; }
+            raf = requestAnimationFrame(tick);
+          };
+          tick();
+        } catch (e) {
+          console.error("Mic error:", e);
+          whisperRef.current = null;
+          try { if (stream) stream.getTracks().forEach((x) => x.stop()); } catch (e2) {}
+          setIsListening(false);
+          setTtsError("Microphone blocked. Allow mic permission for this site.");
+        }
+      };
+
+      const startListening = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Voice input isn't supported in this browser.");
+      whisperListen();
       return;
     }
 
@@ -572,6 +918,8 @@ export default function VoiceOverlay({ onClose, onSend }) {
 
     recognition.onerror = (event) => {
       console.warn("Voice recognition error:", event.error);
+          if (event.error !== "not-allowed" && event.error !== "aborted" && event.error !== "no-speech") { recognition.onend = null; setIsListening(false); whisperListen(); return; }
+          if (event.error === "no-speech") setTtsError("Didn't hear anything. Tap the mic and try again.");
       if (event.error === "not-allowed") {
         alert("Microphone access blocked. Please allow mic permission.");
       }
@@ -586,10 +934,14 @@ export default function VoiceOverlay({ onClose, onSend }) {
     };
 
     recognitionRef.current = recognition;
+        let _started = false; const _origStart = recognition.onstart;
+        recognition.onstart = () => { _started = true; if (_origStart) _origStart(); };
+        setTimeout(() => { if (!_started && aliveRef.current && !whisperRef.current && recognitionRef.current === recognition) { recognition.onend = null; recognition.onerror = null; try { recognition.abort(); } catch (e) {} whisperListen(); } }, 2500);
     recognition.start();
   };
 
   const stopListening = () => {
+        if (whisperRef.current) { whisperRef.current.stop(); return; }
     recognitionRef.current?.stop();
     setIsListening(false);
     playTone(440);
@@ -601,7 +953,7 @@ export default function VoiceOverlay({ onClose, onSend }) {
     setIsThinking(true);
     setSources([]);
     setResponse("");
-    playTone(660, 80);
+    playTone(660, 80); if (onSend) { try { onSend(text, { mode: "balanced", force: true }); } catch (e) {} }
 
     try {
       const controller = new AbortController();
@@ -612,12 +964,12 @@ export default function VoiceOverlay({ onClose, onSend }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: text,
-          sessionId: "voice",
+          sessionId: "voice", voicePersona: persona,
         }),
         signal: controller.signal,
       });
 
-      if (!res.ok || !res.body) throw new Error("Failed to reach backend");
+      if (!res.ok || !res.body) throw new Error("Failed to reach backend"); const sp = startStreamSpeak();
 
       let fullText = "";
 
@@ -626,7 +978,7 @@ export default function VoiceOverlay({ onClose, onSend }) {
           setSources(data.sources);
         }
         if (data.event === "token" && data.text) {
-          fullText += data.text;
+          fullText += data.text; sp.feed(data.text);
           setResponse(fullText);
         }
         if (data.event === "done") {
@@ -636,12 +988,12 @@ export default function VoiceOverlay({ onClose, onSend }) {
             .replace(/\*\*/g, "")
             .replace(/#{1,6}\s/g, "")
             .trim();
-          setResponse(cleanText);
-          setTimeout(() => speak(cleanText), 150);
+          setResponse(cleanText); window.__voiceExchanged = true;
+          sp.end();
         }
       });
 
-      if (onSend) onSend(text, { mode: "balanced" });
+      
     } catch (error) {
       setIsThinking(false);
       if (error.name !== "AbortError") {
@@ -661,140 +1013,210 @@ export default function VoiceOverlay({ onClose, onSend }) {
 
   const orbState = isListening ? "listening" : isThinking ? "thinking" : isSpeaking ? "speaking" : "idle";
 
-  const captionText = isListening
-    ? transcript
-    : isSpeaking
-    ? spokenCaption
-    : response;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [speed, setSpeed] = useState(typeof window !== "undefined" && window.__voiceSpeed ? window.__voiceSpeed : 1);
+  const [box, setBox] = useState(null);
+      const [docked, setDocked] = useState(false);
+      useEffect(() => { const _t = setTimeout(() => setDocked(true), 60); return () => clearTimeout(_t); }, []);
+      useEffect(() => {
+        const hid = [];
+        const hide = (n) => {
+          if (!n || n.dataset.vhid) return;
+          n.dataset.vhid = "1";
+          hid.push([n, n.style.opacity, n.style.transition, n.style.pointerEvents]);
+          n.style.transition = "opacity .35s ease";
+          n.style.opacity = "0";
+          n.style.pointerEvents = "none";
+        };
+        const run = () => {
+          const line = String(window.__stoicHomeLine || "").trim();
+          if (line) document.querySelectorAll("h1,h2,h3,p,span").forEach((n) => { if (n.textContent.trim() === line) hide(n); });
+          document.querySelectorAll(".stoic-suggest").forEach(hide);
+        };
+        run();
+        const id = setInterval(run, 400);
+        return () => {
+          clearInterval(id);
+          hid.forEach((a) => { a[0].style.opacity = a[1]; a[0].style.transition = a[2]; a[0].style.pointerEvents = a[3]; delete a[0].dataset.vhid; });
+        };
+      }, []);
+  const [persona, setPersona] = useState(typeof window !== "undefined" && window.__voicePersona ? window.__voicePersona : "Assistant");
+  const startRef = useRef(null);
+  const aliveRef = useRef(true);
+  const menuRef = useRef(null);
+  startRef.current = () => { if (aliveRef.current) startListening(); };
 
-  const showIdlePrompt = orbState === "idle" && !captionText;
+  const exitVoice = () => {
+        try { if (window.__voiceExchanged) showCallFeedback(); window.__voiceExchanged = false; } catch (e) {}
+        try { whisperRef.current && whisperRef.current.cancel(); } catch (e) {}
+    stopSpeaking();
+    const r = recognitionRef.current;
+    if (r) { r.onend = null; r.onresult = null; r.onerror = null; try { r.abort(); } catch (e) {} }
+    transcriptRef.current = "";
+    try { abortControllerRef.current && abortControllerRef.current.abort(); } catch (e) {}
+    onClose && onClose();
+  };
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black flex flex-col items-center justify-center p-6">
-      <button
-        onClick={() => setShowSettings(!showSettings)}
-        className="absolute top-6 right-6 text-white/50 hover:text-white transition p-2"
-        aria-label="Settings"
-      >
-        <Settings size={24} />
-      </button>
+  const onMic = () => {
+    if (isSpeaking) stopSpeaking();
+    if (isThinking) {
+      try { abortControllerRef.current && abortControllerRef.current.abort(); } catch (e) {}
+      setIsThinking(false);
+    }
+    startListening();
+  };
 
-      <div className="absolute top-6 left-1/2 -translate-x-1/2">
-        <SourcesPill sources={sources} />
+  useEffect(() => {
+    aliveRef.current = true;
+    const t = setTimeout(() => { try { startRef.current && startRef.current(); } catch (e) {} }, 400);
+    return () => { aliveRef.current = false; clearTimeout(t); };
+  }, []);
+
+  useEffect(() => {
+    const calc = () => {
+      const e2 = document.getElementById("search-box");
+      if (!e2) { setBox(null); return; }
+      if (e2.style.visibility !== "hidden") e2.style.visibility = "hidden";
+      const r = e2.getBoundingClientRect();
+      const nb = { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) };
+      setBox((p) => (p && p.left === nb.left && p.top === nb.top && p.width === nb.width && p.height === nb.height ? p : nb));
+    };
+    calc();
+    const id = setInterval(calc, 250);
+    window.addEventListener("resize", calc);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("resize", calc);
+      const e3 = document.getElementById("search-box");
+      if (e3) e3.style.visibility = "";
+    };
+  }, []);
+
+  useEffect(() => {
+    const key = (e) => { if (e.key === "Escape") { if (menuOpen) setMenuOpen(false); else exitVoice(); } };
+    const down = (e) => { if (menuOpen && menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false); };
+    document.addEventListener("keydown", key);
+    document.addEventListener("mousedown", down);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("mousedown", down); };
+  }, [menuOpen]);
+
+  const el = typeof document !== "undefined" ? document.getElementById("search-box") : null;
+  let BG = "#0B0B0D";
+  if (el) {
+    const c = getComputedStyle(el).backgroundColor;
+    if (c && c !== "transparent" && !/rgba\(\s*0,\s*0,\s*0,\s*0\s*\)/.test(c)) BG = c;
+  }
+  const TXT = "#F2F2F0";
+  const MUT = "rgba(242,242,240,0.55)";
+  const LINE = "rgba(255,255,255,0.12)";
+  const HOV = "rgba(255,255,255,0.07)";
+  const DOT = "#8a8a8f";
+  const PILL = "rgba(255,255,255,0.08)";
+
+  const vw = typeof window !== "undefined" ? window.innerWidth : 1200;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+  const W = box ? box.width : Math.min(760, vw - 32);
+  const L = box ? box.left : Math.max(16, (vw - W) / 2);
+  const B = box ? vh - (box.top + box.height / 2 + 27) : 28;
+      const DOCK = 22;
+      const lift = Math.max(0, B - DOCK);
+
+  const statusLabel = orbState === "listening" ? "Listening..." : orbState === "thinking" ? "Thinking..." : orbState === "speaking" ? "Speaking..." : "Say something...";
+  const sub = ttsError || (isListening ? transcript : "");
+
+  const ibtn = { width: 28, height: 28, borderRadius: "50%", border: "none", background: "transparent", color: TXT, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 };
+  const selS = { background: PILL, color: TXT, border: "none", borderRadius: 8, padding: "5px 8px", fontSize: 13, outline: "none", cursor: "pointer" };
+  const rowS = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 };
+
+  return createPortal(
+    <div style={{ position: "fixed", left: L, width: W, bottom: DOCK, zIndex: 9000, transform: docked ? "translateY(0)" : "translateY(-" + lift + "px)", transition: "transform .55s cubic-bezier(.22,1,.36,1)" }} onClick={(e) => e.stopPropagation()}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 8px 8px", minHeight: 46 }}>
+        <div style={{ position: "relative", width: 46, height: 46, flexShrink: 0 }}><div style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", pointerEvents: "none" }}><VoiceOrb state={orbState} size={110} color={DOT} /></div></div>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 13, color: MUT }}>{statusLabel}</div>
+          {sub ? <div style={{ fontSize: 12, color: MUT, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: Math.max(160, W - 90) }}>{sub}</div> : null}
+        </div>
       </div>
-
-      {showSettings && (
-        <div className="absolute top-16 right-6 w-72 max-h-[70vh] overflow-y-auto rounded-2xl border border-[#232320] bg-[#141413] p-4 shadow-2xl z-10">
-          <div className="mb-4">
-            <label className="text-xs text-white/50 uppercase tracking-wider">Conversation Language</label>
-            <div className="relative mt-1">
-              <select
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-                className="w-full bg-[#1a1a1a] text-white rounded-lg px-3 py-2 border border-[#2a2a2a] appearance-none focus:outline-none focus:border-[#7C83DB]"
-              >
-                {LANGUAGES.map((lang) => (
-                  <option key={lang.label} value={lang.label}>{lang.label}</option>
-                ))}
-              </select>
-              <ChevronDown size={14} className="absolute right-3 top-3 text-white/40 pointer-events-none" />
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs text-white/50 uppercase tracking-wider">Voice</label>
-            <p className="text-[11px] text-white/35 mt-1 mb-1.5">Tap ▶ to hear each voice before picking.</p>
-            <div className="mt-1 flex flex-col gap-0.5">
-              {TONES.map((t) => {
-                const active = tone.id === t.id;
-                const isPreviewing = previewingId === t.id;
-                return (
-                  <div
-                    key={t.id}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition"
-                    style={{
-                      backgroundColor: active ? "rgba(255,255,255,0.06)" : "transparent",
-                      color: active ? "#F2F2F0" : "rgba(242,242,240,0.6)",
+      <div style={{ position: "relative", height: 54, display: "flex", alignItems: "center", gap: 10, padding: "0 10px", borderRadius: 28, background: BG, border: "1px solid " + LINE }}>
+        <div ref={menuRef} style={{ position: "relative", flexShrink: 0 }}>
+          <button
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label="Voice settings"
+            style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 999, border: "none", background: PILL, color: TXT, fontSize: 14, cursor: "pointer" }}
+          >
+            <span>{tone.label + " \u00b7 " + persona}</span>
+            <ChevronDown size={14} />
+          </button>
+          {menuOpen && (
+            <div style={{ position: "absolute", left: 0, bottom: "calc(100% + 12px)", width: 300, maxHeight: Math.max(220, Math.min(360, vh - 130)), display: "flex", flexDirection: "column", background: BG, border: "1px solid " + LINE, borderRadius: 16, boxShadow: "0 10px 30px rgba(0,0,0,0.25)", overflow: "hidden" }}>
+              <div style={{ padding: "10px 14px 4px", fontSize: 12, color: MUT }}>Voice</div>
+              <div style={{ overflowY: "auto", padding: "0 6px 6px" }}>
+                {TONES.map((t) => {
+                  const active = tone.id === t.id;
+                  return (
+                    <div key={t.id} onClick={() => selectTone(t)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, cursor: "pointer", background: active ? HOV : "transparent" }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 14, color: TXT }}>{t.label}</div>
+                        <div style={{ fontSize: 12, color: MUT }}>{VOICE_DESC[t.id] || ""}</div>
+                      </div>
+                      <button onClick={(e) => { e.stopPropagation(); previewVoice(t); }} disabled={!!previewingId} aria-label={"Preview " + t.label} style={{ ...ibtn, opacity: previewingId ? 0.4 : 1 }}>
+                        <Play size={13} />
+                      </button>
+                      {active ? <Check size={15} style={{ color: TXT }} /> : null}
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ borderTop: "1px solid " + LINE, padding: "10px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
+                <label style={rowS}>
+                  <span style={{ fontSize: 13, color: TXT }}>Language</span>
+                  <select value={language} onChange={(e) => setLanguage(e.target.value)} style={selS}>
+                    {LANGUAGES.map((l) => (<option key={l.label} value={l.label}>{l.label}</option>))}
+                  </select>
+                </label>
+                <label style={rowS}>
+                  <span style={{ fontSize: 13, color: TXT }}>Personality</span>
+                  <select value={persona} onChange={(e) => { setPersona(e.target.value); window.__voicePersona = e.target.value; }} style={selS}>
+                    {["Assistant", "Friendly", "Professional", "Storyteller", "Coach"].map((p) => (<option key={p} value={p}>{p}</option>))}
+                  </select>
+                </label>
+                <label style={rowS}>
+                  <span style={{ fontSize: 13, color: TXT }}>Speed</span>
+                  <select
+                    value={speed}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value) || 1;
+                      setSpeed(v);
+                      window.__voiceSpeed = v;
+                      if (audioRef.current) audioRef.current.playbackRate = v;
                     }}
+                    style={selS}
                   >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: t.color }}
-                    />
-                    <button
-                      onClick={() => selectTone(t)}
-                      className="flex-1 text-left"
-                    >
-                      {t.label}
-                    </button>
-                    <button
-                      onClick={() => previewVoice(t)}
-                      disabled={!!previewingId}
-                      className="text-white/40 hover:text-white transition disabled:opacity-30"
-                      aria-label={`Preview ${t.label}`}
-                    >
-                      <Play size={13} className={isPreviewing ? "animate-pulse" : ""} />
-                    </button>
-                    {active && <Check size={14} style={{ color: t.color }} />}
-                  </div>
-                );
-              })}
+                    {VOICE_SPEEDS.map((s) => (<option key={s} value={s}>{s + "x"}</option>))}
+                  </select>
+                </label>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
-
-      <div className="flex flex-col items-center justify-center flex-1 w-full max-w-2xl">
-        <div className="w-full text-center min-h-[60px] flex items-center justify-center px-4 mb-6">
-          {captionText && (
-            <p className="text-white/70 text-base leading-relaxed max-h-[160px] overflow-y-auto">
-              {captionText}
-            </p>
-          )}
-          {ttsError && (
-            <p className="text-red-400/80 text-sm mt-2">{ttsError}</p>
           )}
         </div>
-
-        <div className="relative flex items-center justify-center">
-          <ParticleOrb orbState={orbState} accent={accent} toneColor={tone.color} />
-          {burst && (
-            <SonarBurst
-              key={burst.id}
-              color={burst.color}
-              onDone={() => setBurst(null)}
-            />
-          )}
-        </div>
-
-        {showIdlePrompt && (
-          <p className="text-[#7C83DB] text-sm mt-6">Say something...</p>
-        )}
-        {!showIdlePrompt && orbState !== "idle" && (
-          <p className="text-white/40 text-sm mt-6">
-            {isListening ? "Listening..." : isThinking ? "Thinking..." : "Speaking..."}
-          </p>
-        )}
-      </div>
-
-      <div className="flex items-center gap-6 mb-4">
+        <VoiceDotWave state={orbState} color={DOT} />
         <button
-          onClick={onClose}
-          className="w-14 h-14 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition"
-          aria-label="Close voice mode"
-        >
-          <X size={22} className="text-white" />
-        </button>
-        <button
-          onClick={startListening}
-          className={`w-14 h-14 rounded-full flex items-center justify-center transition-all ${
-            isListening ? "bg-red-500/80 hover:bg-red-600" : "bg-white/10 hover:bg-white/20"
-          }`}
+          onClick={onMic}
           aria-label={isListening ? "Stop listening" : "Start listening"}
+          style={{ width: 36, height: 36, borderRadius: "50%", border: "none", background: isListening ? "rgba(255,255,255,0.16)" : "transparent", color: TXT, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
         >
-          {isListening ? <Square size={20} className="text-white" /> : <Mic size={22} className="text-white" />}
+          <Mic size={19} />
+        </button>
+        <button
+          onClick={exitVoice}
+          aria-label="End voice mode"
+          title="End voice mode"
+          style={{ width: 36, height: 36, borderRadius: "50%", border: "none", background: TXT, color: "#141413", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
+        >
+          <Square size={13} fill="currentColor" />
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

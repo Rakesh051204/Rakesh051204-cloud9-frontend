@@ -1,0 +1,7 @@
+.incog-home { text-align: center; margin: 8px 0 22px; }
+.incog-home h1 { font-size: 28px; font-weight: 500; margin: 0; }
+.incog-note { text-align: center; font-size: 13.5px; opacity: .7; margin-top: 14px; }
+.incog-strip { display: flex; justify-content: space-between; align-items: center; background: rgba(128,128,128,.12); border-radius: 18px 18px 0 0; padding: 10px 20px 16px; margin-bottom: -8px; font-size: 13px; }
+.incog-strip button { background: none; border: 0; font-weight: 600; font-size: 13px; cursor: pointer; color: inherit; }
+body.stoic-incognito .incog-box { border: 1.5px dashed currentColor !important; border-radius: 20px !important; }
+body.stoic-incognito .incog-box.in-chat { border-style: solid !important; }

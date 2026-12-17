@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Maximize2, Minimize2, X, ChevronLeft, ChevronRight } from "lucide-react";
 import "./StoicComputerPanel.css";
@@ -74,6 +74,7 @@ export default function ComputerPanel({ open, scenes = [], onClose, completed = 
     }
   }, [completed]);
 
+  useEffect(() => { const on = open && scenes.length > 0 && !fullscreen; document.body.classList.toggle("scp-docked", on); return () => document.body.classList.remove("scp-docked"); }, [open, scenes.length, fullscreen]);
   if (!open || scenes.length === 0) return null;
 
   const scene = scenes[sceneIndex] || {};
@@ -112,13 +113,13 @@ export default function ComputerPanel({ open, scenes = [], onClose, completed = 
         backdropFilter: "blur(6px)",
         WebkitBackdropFilter: "blur(6px)",
       }}
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
+      className="scp-dock-overlay" onMouseDown={() => {}}
     >
       <div
         style={{
-          width: fullscreen ? "100vw" : 620,
-          height: fullscreen ? "100vh" : 560,
-          maxHeight: "92vh",
+          width: fullscreen ? "100vw" : "calc(min(460px, 40vw) - 20px)", margin: fullscreen ? 0 : 10,
+          height: fullscreen ? "100vh" : "calc(100vh - 20px)",
+          maxHeight: "100vh",
           backgroundColor: DARK_BG,
           border: fullscreen ? "none" : `1px solid ${DARK_BORDER}`,
           borderRadius: fullscreen ? 0 : 16,

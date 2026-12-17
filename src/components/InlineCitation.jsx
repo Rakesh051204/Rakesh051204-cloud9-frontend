@@ -1,90 +1,137 @@
 import { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
-// ChatGPT-style inline citation: a small pill showing the SOURCE NAME
-// (favicon + site name, e.g. "Business Insider"), not a numeric index.
-// If `extraCount` is passed (other sources backing the same claim),
-// it renders as "Business Insider +1" — matching the reference video.
-export default function InlineCitation({ source, extraCount = 0, onOpen }) {
-  const [show, setShow] = useState(false);
-  const [pos, setPos] = useState({ top: 0, left: 0 });
-  const ref = useRef(null);
-  const timerRef = useRef(null);
+function hostOf(s) {
+  try { return new URL(s.url).hostname.replace(/^www\./, ''); } catch (_) { return String(s.domain || '').replace(/^www\./, ''); }
+}
+const NICE = { wikipedia: 'Wikipedia', nbcnews: 'NBC News', cnbc: 'CNBC', cnn: 'CNN', bbc: 'BBC', nytimes: 'NY Times', wsj: 'WSJ', reuters: 'Reuters', apnews: 'AP News', techcrunch: 'TechCrunch', theverge: 'The Verge', theguardian: 'The Guardian', forbes: 'Forbes', bloomberg: 'Bloomberg', wired: 'WIRED', time: 'TIME', linkedin: 'LinkedIn', youtube: 'YouTube', github: 'GitHub', medium: 'Medium', businessinsider: 'Business Insider', reddit: 'Reddit', anthropic: 'Anthropic', openai: 'OpenAI', britannica: 'Britannica', nasa: 'NASA', indiatoday: 'India Today', hindustantimes: 'Hindustan Times', timesofindia: 'Times of India', ndtv: 'NDTV', thehindu: 'The Hindu', google: 'Google', x: 'X' };
+const imgOf = (s) => (s && (s.image || s.thumb || s.thumbnail)) || '';
+function baseOf(s) {
+  const h = hostOf(s);
+  const p = h.split('.');
+  return p.length > 2 && /^(co|com|org|ac|gov|edu)$/.test(p[p.length - 2]) && p[p.length - 1].length === 2 ? p[p.length - 3] : p.length > 1 ? p[p.length - 2] : h;
+}
+const nameOf = (s) => NICE[baseOf(s)] || hostOf(s) || '';
+const isInv = () => { try { return [document.documentElement, document.body].some((el) => /invert/.test(getComputedStyle(el).filter || '')); } catch (e) { return false; } };
 
-  if (!source) return null;
+if (typeof document !== 'undefined' && !document.getElementById('st-cite-css3')) {
+  const st = document.createElement('style');
+  st.id = 'st-cite-css3';
+  st.textContent = '.st-cite{display:inline-flex;align-items:center;margin:0 3px;padding:1px 9px;border-radius:999px;background:rgba(128,128,128,0.16);color:inherit;font-size:.78em;font-weight:500;line-height:1.55;white-space:nowrap;vertical-align:baseline;cursor:pointer;transition:background .15s}.st-cite:hover{background:rgba(128,128,128,0.3)}.st-cite .nm{max-width:none}';
+  document.head.appendChild(st);
+}
 
-  const domain = (() => {
-    try {
-      return new URL(source.url).hostname.replace('www.', '');
-    } catch (_) {
-      return source.domain || '';
+function clearHighlight() {
+  try { if (window.CSS && CSS.highlights) CSS.highlights.delete('stoic-cite'); } catch (e) {}
+}
+
+function highlight(chip, inv) {
+  try {
+    if (!(window.CSS && CSS.highlights) || typeof Highlight === 'undefined') return;
+    const blk = chip.closest('p, li, td, th, h1, h2, h3, h4') || chip.parentElement;
+    if (!blk) return;
+    const w = document.createTreeWalker(blk, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    let t;
+    while ((t = w.nextNode())) {
+      if (chip.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) break;
+      if (t.parentElement && t.parentElement.closest('.st-cite')) continue;
+      parts.push(t);
     }
-  })();
+    if (!parts.length) return;
+    const full = parts.map((p) => p.data).join('');
+    const end = full.replace(/\s+$/, '').length;
+    if (end < 2) return;
+    let cut = 0;
+    const re = /[.!?]["'\u201d\u2019)\]]*\s+(?=\S)/g;
+    const body = full.slice(0, end);
+    let m;
+    while ((m = re.exec(body))) { const e2 = m.index + m[0].length; if (e2 < end) cut = e2; }
+    while (cut < end && /\s/.test(full[cut])) cut += 1;
+    const at = (off) => {
+      let acc = 0;
+      for (const p of parts) { if (off <= acc + p.data.length) return [p, off - acc]; acc += p.data.length; }
+      const l = parts[parts.length - 1];
+      return [l, l.data.length];
+    };
+    const a = at(cut);
+    const b = at(end);
+    const rg = document.createRange();
+    rg.setStart(a[0], a[1]);
+    rg.setEnd(b[0], b[1]);
+    document.documentElement.style.setProperty('--stoic-cite-hl', inv ? 'rgb(44,28,2)' : 'rgba(76,154,255,0.3)');
+    CSS.highlights.set('stoic-cite', new Highlight(rg));
+  } catch (e) {}
+}
 
-  // Prefer a human-readable site name over the raw domain when we have
-  // one (e.g. "Business Insider" instead of "businessinsider.com").
-  const displayName = source.siteName || source.name || domain;
-
-  const handleEnter = () => {
-    clearTimeout(timerRef.current);
-    const rect = ref.current.getBoundingClientRect();
-    setPos({
-      top: rect.top + window.scrollY - 8,
-      left: rect.left + window.scrollX,
-    });
-    timerRef.current = setTimeout(() => setShow(true), 180);
+function Chip({ list, onOpen }) {
+  const [show, setShow] = useState(false);
+  const [pos, setPos] = useState({ top: 0, left: 0, above: false });
+  const ref = useRef(null);
+  const tm = useRef(null);
+  const inv = isInv();
+  const C = (r, g, b, a = 1) => 'rgba(' + (inv ? 255 - r : r) + ',' + (inv ? 255 - g : g) + ',' + (inv ? 255 - b : b) + ',' + a + ')';
+  const first = list[0];
+  const more = list.length - 1;
+  const label = nameOf(first) + (more > 0 ? ' + ' + more : '');
+  const enter = () => {
+    clearTimeout(tm.current);
+    if (ref.current) {
+      const r = ref.current.getBoundingClientRect();
+      const left = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - 348));
+      const above = r.bottom + 300 > window.innerHeight && r.top > 320;
+      setPos({ left, above, top: above ? r.top - 8 : r.bottom + 8 });
+      highlight(ref.current, inv);
+    }
+    tm.current = setTimeout(() => setShow(true), 160);
   };
-
-  const handleLeave = () => {
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setShow(false), 150);
-  };
-
+  const leave = () => { clearTimeout(tm.current); clearHighlight(); tm.current = setTimeout(() => setShow(false), 180); };
   return (
-    <span
-      ref={ref}
-      onMouseEnter={handleEnter}
-      onMouseLeave={handleLeave}
-      onClick={() => onOpen?.(source)}
-      className="inline-flex items-center gap-1 align-middle mx-1 px-2 py-0.5
-                 rounded-full bg-white/[0.06] hover:bg-white/[0.12] cursor-pointer
-                 text-[11.5px] font-medium text-gray-300 hover:text-white transition-colors
-                 whitespace-nowrap"
-    >
-      {source.favicon && (
-        <img src={source.favicon} alt="" className="w-3.5 h-3.5 rounded-sm shrink-0" />
-      )}
-      <span className="truncate max-w-[140px]">{displayName}</span>
-      {extraCount > 0 && (
-        <span className="text-gray-500">+{extraCount}</span>
-      )}
-
-      {show &&
-        createPortal(
-          <div
-            onMouseEnter={handleEnter}
-            onMouseLeave={handleLeave}
-            style={{ top: pos.top, left: pos.left, transform: 'translateY(-100%)' }}
-            className="fixed z-[9999] w-72 bg-[#1a1a1a] border border-white/[0.08]
-                       rounded-xl shadow-2xl p-3 pointer-events-auto"
-          >
-            <div className="flex items-center gap-2 mb-1.5">
-              {source.favicon && (
-                <img src={source.favicon} alt="" className="w-4 h-4 rounded-sm" />
-              )}
-              <span className="text-[12px] text-gray-400 truncate">{domain}</span>
-            </div>
-            <div className="text-[13.5px] font-medium text-white leading-snug line-clamp-2">
-              {source.title}
-            </div>
-            {source.snippet && (
-              <div className="text-[12px] text-gray-400 mt-1.5 leading-relaxed line-clamp-3">
-                {source.snippet}
+    <span ref={ref} className="st-cite" onMouseEnter={enter} onMouseLeave={leave} onClick={() => onOpen && onOpen(first)}>
+      <span className="nm">{label}</span>
+      {show && createPortal(
+        <div
+          onMouseEnter={enter}
+          onMouseLeave={leave}
+          onClick={(e) => e.stopPropagation()}
+          style={{ position: 'fixed', zIndex: 9999, width: 340, top: pos.top, left: pos.left, transform: pos.above ? 'translateY(-100%)' : 'none', background: C(255, 255, 255), border: '1px solid ' + C(0, 0, 0, 0.08), borderRadius: 18, boxShadow: '0 8px 30px rgba(0,0,0,.16)', padding: 6, maxHeight: 420, overflowY: 'auto', fontFamily: '"DM Sans", Inter, system-ui, sans-serif' }}
+        >
+          {list.map((s, i) => {
+            const h = hostOf(s);
+            const fav = s.favicon || (h ? 'https://www.google.com/s2/favicons?domain=' + h + '&sz=64' : '');
+            const u = s.url || (s.domain ? 'https://' + s.domain : '');
+            return (
+              <div key={i} onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(128,128,128,0.14)"; }} onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }} onClick={() => { setShow(false); clearHighlight(); if (onOpen) onOpen(s); }} style={{ padding: '10px 12px', borderRadius: 12, cursor: 'pointer', borderTop: i ? '1px solid ' + C(0, 0, 0, 0.07) : 'none' }}>
+                {imgOf(s) ? <img src={imgOf(s)} alt="" referrerPolicy="no-referrer" style={{ width: '100%', maxHeight: 180, objectFit: 'cover', borderRadius: 10, marginBottom: 8, display: 'block' }} onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : null}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, color: C(95, 99, 104), marginBottom: 5 }}>
+                  {fav ? <img className="keep-color" src={fav} alt="" width={16} height={16} style={{ borderRadius: '50%', flexShrink: 0 }} onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : null}
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(s)}</span>
+                  {u ? (
+                    <span title="Open website" onClick={(e) => { e.stopPropagation(); window.open(u, '_blank', 'noopener,noreferrer'); }} style={{ display: 'flex', cursor: 'pointer' }}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17L17 7" /><path d="M8 7h9v9" /></svg>
+                    </span>
+                  ) : null}
+                </div>
+                <div style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.35, color: C(32, 33, 36), display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{s.title || h}</div>
+                {s.snippet ? <div style={{ fontSize: 12.5, lineHeight: 1.5, color: C(95, 99, 104), marginTop: 5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{"\u201C" + s.snippet + "\u201D"}</div> : null}
               </div>
-            )}
-          </div>,
-          document.body
-        )}
+            );
+          })}
+        </div>,
+        document.body
+      )}
     </span>
   );
+}
+
+export default function InlineCitation({ source, extra = [], onOpen }) {
+  if (!source) return null;
+  const seen = new Set();
+  const list = [source].concat(Array.isArray(extra) ? extra : []).filter(Boolean).filter((s) => {
+    const k = hostOf(s) || s.url;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).slice(0, 4);
+  return <Chip list={list} onOpen={onOpen} />;
 }

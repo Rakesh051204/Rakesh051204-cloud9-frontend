@@ -1,3 +1,4 @@
+import ThinkingGate from './components/ThinkingGate.jsx'
 import { useState, useRef, useEffect } from 'react'
 import ThinkingPanel from './components/ThinkingPanel'
 import {
@@ -226,7 +227,7 @@ export default function Chat() {
           return (
             <div key={i} className={`message message-${msg.role}`}>
               {msg.role === 'assistant' && isLastAssistant && (
-                <ThinkingPanel steps={steps} streaming={loading} />
+                <ThinkingGate Panel={ThinkingPanel} steps={steps} streaming={loading} />
               )}
 
               {msg.type === 'error' ? (

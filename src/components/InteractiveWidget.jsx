@@ -655,6 +655,45 @@ function Animated({ children }) {
   return <div ref={ref} className="sw-anim"><style>{ANIM_CSS}</style>{children}</div>
 }
 
+function Family({ spec }) {
+  const people = Array.isArray(spec.people) ? spec.people.slice(0, 14) : []
+  const [pics, setPics] = useState({})
+  useEffect(() => {
+    let off = false
+    people.forEach((p) => {
+      const t = encodeURIComponent(String(p.wiki || p.name).replace(/ /g, '_'))
+      fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + t).then((r) => r.json()).then((j) => {
+        const u = j && j.thumbnail && j.thumbnail.source
+        if (u && !off) setPics((o) => ({ ...o, [p.name]: u }))
+      }).catch(() => {})
+    })
+    return () => { off = true }
+  }, []) // eslint-disable-line
+  const groups = [['parent'], ['self', 'spouse'], ['sibling'], ['child']]
+  const initials = (n) => String(n).split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase()
+  const rows = groups.map((g) => people.filter((p) => g.includes(p.relation))).filter((r) => r.length)
+  return (
+    <div style={{ margin: '12px 0', padding: '18px 14px', border: '1px solid #2a2a2e', borderRadius: 16, background: '#101011', maxWidth: 680 }}>
+      {spec.title ? <div style={{ fontSize: 14, fontWeight: 600, color: '#e6e6e6', marginBottom: 14 }}>{spec.title}</div> : null}
+      {rows.map((row, ri) => (
+        <div key={ri}>
+          {ri > 0 ? <div style={{ width: 1, height: 18, background: '#3a3a3e', margin: '0 auto' }} /> : null}
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 22, flexWrap: 'wrap' }}>
+            {row.map((p, i) => (
+              <div key={i} style={{ width: 104, textAlign: 'center' }}>
+                <div style={{ width: 68, height: 68, borderRadius: '50%', margin: '0 auto 6px', overflow: 'hidden', background: '#242427', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9a9aa0', fontSize: 20, fontWeight: 600, border: p.relation === 'self' ? '2px solid #d8a657' : '2px solid #2f2f33' }}>
+                  {pics[p.name] ? <img src={pics[p.name]} alt={p.name} referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials(p.name)}
+                </div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: '#ececec', lineHeight: 1.25 }}>{p.name}</div>
+                <div style={{ fontSize: 11, color: '#8a8a90', lineHeight: 1.3, marginTop: 2 }}>{p.note || p.relation}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
 function pick(s, key) {
   switch (s.type) {
     case 'regression': return <Regression key={key} spec={s} />
@@ -666,6 +705,7 @@ function pick(s, key) {
     case 'roc': return <Roc key={key} spec={s} />
     case 'heatmap': return <Heatmap key={key} spec={s} />
     case 'ats': return <AtsCard key={key} spec={s} />
+    case 'family': return <Family key={key} spec={s} />
     default: return null
   }
 }

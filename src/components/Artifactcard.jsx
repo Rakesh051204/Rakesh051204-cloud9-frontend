@@ -1,3 +1,4 @@
+const ANCHOR_FIX = '<script>document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a");if(!a)return;var h=a.getAttribute("href")||"";if(h.charAt(0)!=="#")return;e.preventDefault();var el=h.length>1&&document.getElementById(h.slice(1));if(el)el.scrollIntoView({behavior:"smooth"})});<\/script>';
 import { useState } from 'react'
 
 export default function ArtifactCard({ artifact }) {
@@ -35,7 +36,7 @@ export default function ArtifactCard({ artifact }) {
         </div>
       </div>
       {tab === 'preview' ? (
-        <iframe title={title} srcDoc={html} sandbox="allow-scripts" className="ac-frame" />
+        <iframe title={title} srcDoc={String(html || '') + ANCHOR_FIX} sandbox="allow-scripts" className="ac-frame" />
       ) : (
         <pre className="ac-code">{html}</pre>
       )}

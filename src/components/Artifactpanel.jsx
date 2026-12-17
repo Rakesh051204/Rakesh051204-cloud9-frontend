@@ -42,11 +42,11 @@ export default function ArtifactPanel({ open, onClose, artifact }) {
 
   return (
     <div
-      className={`h-full flex-shrink-0 bg-[#141414] border-l border-white/[0.08] overflow-hidden transition-[width] duration-300 ease-out ${
+      className={`h-full flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out ${open ? 'p-2.5 pl-0 ' : ''}${
         open ? 'w-[480px] max-w-[90vw]' : 'w-0'
       }`}
     >
-      <div className="w-[480px] max-w-[90vw] h-full flex flex-col">
+      <div style={{ width: 'calc(480px - 10px)', maxWidth: 'calc(90vw - 10px)' }} className="h-full flex flex-col rounded-2xl border border-white/[0.1] bg-[#141414] overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/[0.06] flex-shrink-0">
           <h2 className="text-[15px] font-semibold text-white truncate pr-2">
             {artifact?.title || 'Artifact'}

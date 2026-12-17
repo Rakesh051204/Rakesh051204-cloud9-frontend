@@ -7,6 +7,7 @@
 // Expects `images` in the shape your backend already returns from
 // deepSearch(): [{ url, description }]
 import React, { useState, useEffect } from 'react';
+import ImageRow from './ImageRow';
 
 const MAX_GRID_THUMBS = 6; // hero + up to 6 = 7 visible, matches ChatGPT's layout
 
@@ -92,7 +93,7 @@ function SafeImg({ src, alt, className, onClick, title }) {
   );
 }
 
-export default function ImageStrip({ images = [] }) {
+function ImageStripOld({ images = [] }) {
   const [lightboxIndex, setLightboxIndex] = useState(null);
 
   if (!images || images.length === 0) return null;
@@ -458,4 +459,8 @@ function ImageLightboxInline({ images, startIndex, onClose }) {
       `}</style>
     </div>
   );
+}
+
+export default function ImageStrip(props) {
+  return <ImageRow {...props} />;
 }

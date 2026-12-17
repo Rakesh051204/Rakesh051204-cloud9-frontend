@@ -17,6 +17,7 @@ import {
   Check,
 } from 'lucide-react';
 
+import ConnectorsPanel from './ConnectorsPanel';
 const API_BASE = 'http://localhost:3001';
 
 // Stoic design tokens
@@ -47,6 +48,7 @@ export default function AttachMenu({
   const [isOpen, setIsOpen] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [phase, setPhase] = useState('measuring');
+  const [view, setView] = useState('main');
 
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -58,7 +60,7 @@ export default function AttachMenu({
   const EDGE_PADDING = 8;
 
   useEffect(() => {
-    if (isOpen) setPhase('measuring');
+    if (isOpen) setPhase('measuring'); else setView('main');
   }, [isOpen]);
 
   useLayoutEffect(() => {
@@ -282,7 +284,7 @@ export default function AttachMenu({
           label: 'Connect apps',
           icon: Plug,
           hasSubmenu: true,
-          action: () => alert('Connect apps: GitHub, Notion, Slack, Google Drive — coming soon!'),
+          action: () => { setView('connectors'); setPhase('measuring'); },
         },
         {
           id: 'more-tools',
@@ -300,23 +302,26 @@ export default function AttachMenu({
       <button
         ref={buttonRef}
         onClick={() => setIsOpen((v) => !v)}
-        title="Add attachment or tool"
+        title={isOpen ? 'Close' : 'Add attachment or tool'}
+        aria-expanded={isOpen}
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           width: 30,
           height: 30,
+          padding: 0,
           borderRadius: '50%',
-          border: `1px solid ${C.border}`,
-          background: isOpen ? C.hover : 'transparent',
+          border: `1px solid ${isOpen ? 'transparent' : C.border}`,
+          background: isOpen ? '#2c2c2c' : 'transparent',
           color: C.text,
           cursor: 'pointer',
-          transition: 'background 120ms ease, transform 120ms ease',
-          transform: isOpen ? 'rotate(45deg)' : 'rotate(0deg)',
+          transition: 'background 160ms ease, border-color 160ms ease',
         }}
       >
-        {isOpen ? <X size={16} /> : <Plus size={16} />}
+        <span style={{ display: 'flex', transition: 'transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1)', transform: isOpen ? 'rotate(45deg)' : 'rotate(0deg)' }}>
+          <Plus size={16} />
+        </span>
       </button>
 
       {isOpen &&
@@ -338,7 +343,7 @@ export default function AttachMenu({
             }}
           >
             <div style={{ padding: '6px', maxHeight: '70vh', overflowY: 'auto' }}>
-              {menuGroups.map((group, gi) => (
+              {view === 'connectors' ? (<ConnectorsPanel onBack={() => { setView('main'); setPhase('measuring'); }} />) : menuGroups.map((group, gi) => (
                 <div key={group.id}>
                   {gi > 0 && (
                     <div style={{ height: 1, background: C.border, margin: '6px 4px' }} />

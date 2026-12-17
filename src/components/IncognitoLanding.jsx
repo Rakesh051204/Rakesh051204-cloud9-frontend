@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import IncognitoLogo from './IncognitoLogo';
+import StoicSkull from './StoicSkull';
 
 /**
  * IncognitoLanding
@@ -25,7 +25,7 @@ export default function IncognitoLanding({ onSubmit }) {
   return (
     <div className="incognito-landing">
       <div className="incognito-heading">
-        <IncognitoLogo size={34} active bg="#0A0A0A" />
+        <StoicSkull as="span" size={34} active />
         <h1>You're incognito</h1>
       </div>
 

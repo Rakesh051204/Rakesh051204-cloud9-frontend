@@ -1,3 +1,5 @@
+import ThinkingGate from './ThinkingGate.jsx'
+import { buildFileSteps, fileStepsSeconds } from '../lib/fileSteps';
 import { conversationsApi } from '../api/conversations';
 import { useState, useRef, useEffect } from 'react';
 import Layout from '../components/Layout';
@@ -11,6 +13,7 @@ import SourcesPanel from '../components/SourcesPanel';
 import ArtifactPanel from '../components/Artifactpanel';
 import { ConversationNavigator, useActiveMessageTracking } from '../components/ConversationNavigator';
 import { ChevronDown, Image, Pencil } from 'lucide-react';
+import ScrollDownButton from '../components/ScrollDownButton';
 import { useNavigate } from 'react-router-dom';
 import getDailyQuote from '../utils/getDailyQuote';
 import buildComputerScenes from '../components/buildComputerScenes.jsx';
@@ -121,9 +124,17 @@ export default function Home() {
   const messageRefs = useRef({});
   const [activeMsgId, setActiveMsgId] = useState(null);
   useActiveMessageTracking(scrollContainerRef, messageRefs, setActiveMsgId);
-  const handleJumpToMessage = (id) => {
+  const handleJumpToMessage = (id) => { /* stoic-jump-fix */
     setActiveMsgId(id);
-    messageRefs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const el = messageRefs.current[id];
+    if (!el) return;
+    const c = scrollContainerRef.current;
+    if (!c) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    const bar = document.querySelector('.chat-top-bar');
+    const cTop = c.getBoundingClientRect().top;
+    const gap = Math.max(0, (bar ? bar.getBoundingClientRect().bottom : cTop) - cTop) + 18;
+    const top = el.getBoundingClientRect().top - cTop + c.scrollTop - gap;
+    c.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   };
 
   const openSourcesPanel = (sources, images) => {
@@ -198,7 +209,7 @@ export default function Home() {
     if (Date.now() - lastMessageAddedAtRef.current < 400) return;
     const container = scrollContainerRef.current;
     if (!container) return;
-    container.scrollTop = container.scrollHeight;
+    /* old jump-to-bottom removed: smooth follower below */
   }, [messages]);
 
   useEffect(() => {
@@ -207,12 +218,39 @@ export default function Home() {
     const handleScroll = () => {
       const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
       const nearBottom = distanceFromBottom < 80;
-      autoStickRef.current = nearBottom;
+      if (nearBottom) autoStickRef.current = true;
       setShowScrollButton(distanceFromBottom > 150);
     };
     container.addEventListener('scroll', handleScroll);
     return () => container.removeEventListener('scroll', handleScroll);
   }, [messages]);
+
+  // stoic-follow: smooth auto-follow while answers and thinking stream
+  useEffect(() => {
+    let raf = 0;
+    const inChat = (t) => { const c = scrollContainerRef.current; return !!(c && t && c.contains(t)); };
+    const onWheel = (e) => { if (e.deltaY < 0 && inChat(e.target)) autoStickRef.current = false; };
+    const onTouch = (e) => { if (inChat(e.target)) autoStickRef.current = false; };
+    const onDown = (e) => { if (e.target === scrollContainerRef.current) autoStickRef.current = false; };
+    window.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('touchmove', onTouch, { passive: true });
+    window.addEventListener('mousedown', onDown, { passive: true });
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const el = scrollContainerRef.current;
+      if (!el || !autoStickRef.current) return;
+      if (Date.now() - lastMessageAddedAtRef.current < 700) return;
+      const gap = el.scrollHeight - el.clientHeight - el.scrollTop;
+      if (gap > 1) el.scrollTop = el.scrollTop + Math.max(1, gap * 0.2);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchmove', onTouch);
+      window.removeEventListener('mousedown', onDown);
+    };
+  }, []);
 
   const scrollToBottom = () => { autoStickRef.current = true; messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); };
 
@@ -346,8 +384,7 @@ export default function Home() {
       images: [],
       jobs: [],
       followUps: [],
-      file: null,
-      streaming: true,
+      file: null, fileSteps: buildFileSteps(typeof attachmentsMeta !== 'undefined' ? attachmentsMeta : []), fileSeconds: fileStepsSeconds(typeof attachmentsMeta !== 'undefined' ? attachmentsMeta : []), streaming: true,
     };
 
     setMessages(prev => [...prev, userMsg, assistantMsg]);
@@ -385,8 +422,7 @@ export default function Home() {
       images: [],
       jobs: [],
       followUps: [],
-      file: null,
-      streaming: true,
+      file: null, fileSteps: buildFileSteps(typeof attachmentsMeta !== 'undefined' ? attachmentsMeta : []), fileSeconds: fileStepsSeconds(typeof attachmentsMeta !== 'undefined' ? attachmentsMeta : []), streaming: true,
     };
     setMessages(prev => [...prev, assistantMsg]);
     setLoading(true);
@@ -395,11 +431,13 @@ export default function Home() {
     setLoading(false);
   };
 
+  const sendRef = useRef(null); sendRef.current = sendMessage;
   const handleEditMessage = (userMessageId, newText) => {
-    const idx = messages.findIndex(m => m.id === userMessageId);
-    if (idx === -1) return;
-    setMessages(prev => prev.slice(0, idx));
-    sendMessage(newText);
+    try { abortControllerRef.current?.abort(); } catch (e) {}
+    const idx = messages.findIndex(m => (m.id || m._id) === userMessageId);
+    if (idx !== -1) setMessages(prev => prev.slice(0, idx));
+    setLoading(false);
+    setTimeout(() => { sendRef.current(newText); }, 120);
   };
 
   const handleMessageFeedback = (messageId, type) => {
@@ -483,7 +521,7 @@ export default function Home() {
                     {getGreeting()}
                   </p>
                   <SearchBox
-                    onSend={sendMessage} loading={loading} onStop={handleStop} onOpenVoice={handleOpenVoice}
+                    onSend={sendMessage} loading={loading} answering={!!(typeof messages !== 'undefined' && messages && messages.length && String((messages[messages.length - 1] || {}).content || '').length > 0)} onStop={handleStop} onOpenVoice={handleOpenVoice}
                     model={selectedModel} onModelChange={setSelectedModel} incognito={incognito} sessionId={currentSessionId}
                     onFileUploaded={handleFileUploaded} deepResearchEnabled={deepResearchEnabled}
                     onToggleDeepResearch={() => setDeepResearchEnabled(v => !v)} codeAnalysisEnabled={codeAnalysisEnabled}
@@ -530,8 +568,8 @@ export default function Home() {
                       data-role={msg.role}
                       ref={(el) => { messageRefs.current[msg.id || idx] = el; }}
                     >
-                      {msg.role === 'assistant' && (msg.streaming || (msg.steps && msg.steps.length > 0)) && (
-                        <ThinkingPanel steps={msg.steps} streaming={msg.streaming} sources={msg.sources} />
+                      {msg.role === 'assistant' && !(msg.build || (messages[idx - 1] && /build|portfolio|website|landing page/i.test(String(messages[idx - 1].content || messages[idx - 1].text || '')))) /*HIDEPANEL*/ && (msg.streaming || (msg.steps && msg.steps.length > 0)) && (
+                        <ThinkingGate Panel={ThinkingPanel} steps={msg.steps} streaming={msg.streaming} sources={msg.sources} />
                       )}
                       <MessageBubble
                         message={msg} isUser={msg.role === 'user'} isStreaming={msg.streaming}
@@ -549,9 +587,9 @@ export default function Home() {
               </div>
 
               {showScrollButton && (
-                <button onClick={scrollToBottom} className="absolute bottom-4 left-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] flex items-center justify-center text-gray-300 hover:text-white hover:bg-[#242424] transition-colors shadow-lg" aria-label="Scroll to bottom">
-                  <ChevronDown size={18} />
-                </button>
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
+                  <ScrollDownButton onClick={scrollToBottom} loading={!!(messages && messages.length && messages[messages.length - 1].streaming)} />
+                </div>
               )}
 
               <ConversationNavigator
@@ -564,7 +602,7 @@ export default function Home() {
             <div className="flex-shrink-0 bg-black p-4">
               <div className="max-w-3xl mx-auto">
                 <SearchBox
-                  onSend={sendMessage} loading={loading} onStop={handleStop} onOpenVoice={handleOpenVoice}
+                  onSend={sendMessage} loading={loading} answering={!!(typeof messages !== 'undefined' && messages && messages.length && String((messages[messages.length - 1] || {}).content || '').length > 0)} onStop={handleStop} onOpenVoice={handleOpenVoice}
                   model={selectedModel} onModelChange={setSelectedModel} incognito={incognito} sessionId={currentSessionId}
                   onFileUploaded={handleFileUploaded} deepResearchEnabled={deepResearchEnabled}
                   onToggleDeepResearch={() => setDeepResearchEnabled(v => !v)} codeAnalysisEnabled={codeAnalysisEnabled}

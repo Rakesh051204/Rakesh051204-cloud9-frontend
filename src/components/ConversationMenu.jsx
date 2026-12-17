@@ -1,23 +1,7 @@
-import React, { useEffect, useRef } from "react";
-import {
-  Share2,
-  Pencil,
-  ExternalLink,
-  Pin,
-  PinOff,
-  Star,
-  FolderInput,
-  FolderPlus,
-  Archive,
-  ArchiveRestore,
-  Trash2,
-} from "lucide-react";
+// ConversationMenu v3 (compact, Claude-style)
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Pencil, Pin, PinOff, FolderInput, FolderPlus, Plus, Archive, ArchiveRestore, Trash2 } from "lucide-react";
 
-/**
- * ConversationMenu
- * Dropdown menu for a single sidebar conversation/session row.
- * Rendered conditionally by Sidebar.jsx when openMenuFor === session.id.
- */
 export default function ConversationMenu({
   session,
   projects = [],
@@ -33,44 +17,60 @@ export default function ConversationMenu({
   onDelete,
 }) {
   const menuRef = useRef(null);
+  const [pos, setPos] = useState(null);
+  const [showProjects, setShowProjects] = useState(false);
 
-  // Close on outside click
+  const isPinned = !!(session && (session.pinned || session.is_pinned));
+  const isArchived = !!(session && (session.archived || session.is_archived));
+
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    const row = el && el.parentElement;
+    if (!el || !row) return;
+    const r = row.getBoundingClientRect();
+    const h = el.offsetHeight;
+    const w = 184;
+    let left = r.right - 8;
+    if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
+    let top = r.bottom + 4;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
+    setPos({ left, top });
+  }, [showProjects, projects.length]);
+
   useEffect(() => {
-    function handleClickOutside(e) {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        onClose?.();
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    const down = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) onClose && onClose(); };
+    document.addEventListener("mousedown", down);
+    return () => document.removeEventListener("mousedown", down);
   }, [onClose]);
 
-  // Close on Escape
+  const done = (fn) => { try { fn && fn(); } finally { onClose && onClose(); } };
+
   useEffect(() => {
-    function handleEscape(e) {
-      if (e.key === "Escape") onClose?.();
-    }
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, [onClose]);
+    const key = (e) => {
+      if (e.key === "Escape") { onClose && onClose(); return; }
+      const tg = e.target;
+      if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || !session) return;
+      const k = e.key.toLowerCase();
+      if (k === "p") { e.preventDefault(); done(() => onTogglePin && onTogglePin(session.id, !isPinned)); }
+      else if (k === "r") { e.preventDefault(); done(() => onRename && onRename(session.id)); }
+      else if (k === "d") { e.preventDefault(); done(() => onDelete && onDelete(session.id)); }
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  });
 
   if (!session) return null;
 
-  const isPinned = !!session.pinned;
-  const isFavorite = !!session.favorite;
-  const isArchived = !!session.archived;
-
-  const item = (icon, label, onClick, extraClass = "") => (
+  const base = "flex items-center gap-3 w-full px-3 py-2 text-[14px] rounded-lg transition-colors text-left";
+  const normal = base + " text-gray-200 hover:bg-white/[0.07] hover:text-white";
+  const Row = ({ icon, label, onClick, cls }) => (
     <button
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-        onClose?.();
-      }}
-      className={`flex items-center gap-2.5 w-full px-3 py-2 text-[13px] text-gray-200 hover:bg-white/[0.06] hover:text-white rounded-md transition-colors text-left ${extraClass}`}
+      onClick={(e) => { e.stopPropagation(); onClick && onClick(); }}
+      className={cls || normal}
     >
-      {icon}
-      <span>{label}</span>
+      <span className="flex-shrink-0 flex items-center">{icon}</span>
+      <span className="flex-1 truncate">{label}</span>
     </button>
   );
 
@@ -78,78 +78,49 @@ export default function ConversationMenu({
     <div
       ref={menuRef}
       onClick={(e) => e.stopPropagation()}
-      className="absolute right-1.5 top-full mt-1 z-50 w-56 rounded-xl border border-white/[0.08] bg-[#141413] shadow-2xl shadow-black/40 py-1.5 backdrop-blur-sm"
-      style={{ backgroundColor: "#141413" }}
+      className="cm-menu z-[200] w-[184px] rounded-xl border border-white/[0.08] p-1.5 shadow-xl shadow-black/40"
+      style={{
+        position: "fixed",
+        left: pos ? pos.left : -9999,
+        top: pos ? pos.top : -9999,
+        backgroundColor: "#262624",
+        maxHeight: "calc(100vh - 16px)",
+        overflowY: "auto",
+      }}
     >
-      {item(<Pencil size={14} />, "Rename", () => onRename(session.id))}
-
-      {item(<Share2 size={14} />, "Share", () => onShare(session.id))}
-
-      {item(<ExternalLink size={14} />, "Open in new tab", () =>
-        onOpenNewTab(session.id)
-      )}
-
-      <div className="my-1 h-px bg-white/[0.06]" />
-
-      {item(
-        isPinned ? <PinOff size={14} /> : <Pin size={14} />,
-        isPinned ? "Unpin" : "Pin",
-        () => onTogglePin(session.id, !isPinned)
-      )}
-
-      {item(
-        <Star
-          size={14}
-          fill={isFavorite ? "currentColor" : "none"}
-          className={isFavorite ? "text-[#CC785C]" : ""}
-        />,
-        isFavorite ? "Remove from favorites" : "Add to favorites",
-        () => onToggleFavorite(session.id, !isFavorite)
-      )}
-
-      <div className="my-1 h-px bg-white/[0.06]" />
-
-      {/* Move to project submenu-lite: list projects inline */}
-      {projects.length > 0 && (
-        <div className="px-3 pt-1 pb-0.5 text-[11px] uppercase tracking-wide text-gray-500">
-          Move to project
+      <Row icon={isPinned ? <PinOff size={15} /> : <Pin size={15} />} label={isPinned ? "Unpin" : "Pin"}
+        onClick={() => done(() => onTogglePin && onTogglePin(session.id, !isPinned))} />
+      <Row icon={<Plus size={15} />} label="Add to project"
+        onClick={() => setShowProjects((v) => !v)} />
+      {showProjects ? (
+        <div className="ml-4 mb-1 border-l border-white/[0.08] pl-1">
+          {projects.map((pr) => (
+            <button
+              key={pr.id}
+              onClick={(e) => { e.stopPropagation(); done(() => onMoveToProject && onMoveToProject(session.id, pr.id)); }}
+              className={"flex items-center gap-2.5 w-full px-2.5 py-[7px] text-[13px] rounded-lg text-left transition-colors " +
+                (session.projectId === pr.id ? "text-[#7C83DB]" : "text-gray-300 hover:bg-white/[0.07] hover:text-white")}
+            >
+              <FolderInput size={14} className="flex-shrink-0" />
+              <span className="truncate">{pr.name}</span>
+            </button>
+          ))}
+          <button
+            onClick={(e) => { e.stopPropagation(); done(() => onCreateProject && onCreateProject()); }}
+            className="flex items-center gap-2.5 w-full px-2.5 py-[7px] text-[13px] rounded-lg text-left text-gray-300 hover:bg-white/[0.07] hover:text-white transition-colors"
+          >
+            <FolderPlus size={14} className="flex-shrink-0" />
+            <span>New project{"\u2026"}</span>
+          </button>
         </div>
-      )}
-      {projects.map((p) => (
-        <button
-          key={p.id}
-          onClick={(e) => {
-            e.stopPropagation();
-            onMoveToProject(session.id, p.id);
-            onClose?.();
-          }}
-          className={`flex items-center gap-2.5 w-full px-3 py-1.5 text-[13px] rounded-md transition-colors text-left ${
-            session.projectId === p.id
-              ? "text-[#7C83DB]"
-              : "text-gray-300 hover:bg-white/[0.06] hover:text-white"
-          }`}
-        >
-          <FolderInput size={13} />
-          <span className="truncate">{p.name}</span>
-        </button>
-      ))}
-
-      {item(<FolderPlus size={14} />, "New project…", () => onCreateProject())}
-
-      <div className="my-1 h-px bg-white/[0.06]" />
-
-      {item(
-        isArchived ? <ArchiveRestore size={14} /> : <Archive size={14} />,
-        isArchived ? "Unarchive" : "Archive",
-        () => onArchive(session.id, !isArchived)
-      )}
-
-      {item(
-        <Trash2 size={14} className="text-red-400" />,
-        "Delete",
-        () => onDelete(session.id),
-        "text-red-400 hover:text-red-300"
-      )}
+      ) : null}
+      <Row icon={<Pencil size={15} />} label="Rename"
+        onClick={() => done(() => onRename && onRename(session.id))} />
+      <Row icon={isArchived ? <ArchiveRestore size={15} /> : <Archive size={15} />} label={isArchived ? "Unarchive" : "Archive"}
+        onClick={() => done(() => onArchive && onArchive(session.id, !isArchived))} />
+      <Row icon={<Trash2 size={15} />} label="Delete"
+        cls={base + " text-[#e06c75] hover:bg-red-500/10"}
+        onClick={() => done(() => onDelete && onDelete(session.id))} />
     </div>
   );
 }
