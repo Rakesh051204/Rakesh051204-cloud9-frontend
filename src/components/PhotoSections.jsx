@@ -39,6 +39,9 @@ const CSS = `
 .ps-fig:only-child{grid-column:1/-1}
 .ps-fig:nth-child(n+4){display:none}
 .ps-fig:only-child .ps-ph{aspect-ratio:16/9}
+.ps-hov .ps-fav,.ps-fig .ps-fav{display:none !important;width:0 !important;height:0 !important}
+.ps-hov{pointer-events:none}
+/* fav-hide */
 [class^="__photo"]{min-height:0 !important;height:auto !important}
 .ps-ph img{image-rendering:auto}
 .ps-fig:first-child:nth-last-child(2){grid-column:span 2}
