@@ -309,3 +309,6 @@ pre, table { max-width: 100%; overflow-x: auto; }
 /* face-align: keep heads inside image tiles */
 .sg-img img{object-position:50% 18% !important}
 .gen-main{object-position:50% 18% !important}
+
+/* sb-claude */
+*{scrollbar-width:thin !important;scrollbar-color:rgba(255,255,255,.30) transparent !important}

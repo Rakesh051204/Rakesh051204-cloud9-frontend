@@ -200,7 +200,7 @@ export default function MessageBubble({
           </div>
         ) : (
           message.content && (
-            <div className={userBubbleClass} data-gem-pill="1" style={{ background: 'rgba(255,255,255,0.09)', borderRadius: 24, padding: '12px 20px', border: 'none', boxShadow: 'none' }}>
+            <div className={userBubbleClass} data-gem-pill="1" style={{ background: 'rgba(255,255,255,0.15)', borderRadius: 26, padding: '16px 24px', border: 'none', boxShadow: 'none' }}>
               <div className="text-[16px] text-white whitespace-pre-wrap break-words" style={{ fontFamily: 'var(--stoic-answer-font)', lineHeight: 1.5 }}>
                 {__stoicUserMd(message.content)}
               </div>
