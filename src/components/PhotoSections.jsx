@@ -42,6 +42,9 @@ const CSS = `
 .ps-hov .ps-fav,.ps-fig .ps-fav{display:none !important;width:0 !important;height:0 !important}
 .ps-hov{pointer-events:none}
 /* fav-hide */
+.photoWrapFix{padding-bottom:0 !important;margin-bottom:0 !important}
+.ps-wrap{margin-bottom:0 !important}
+/* pad-zero */
 [class^="__photo"]{min-height:0 !important;height:auto !important}
 .ps-ph img{image-rendering:auto}
 .ps-fig:first-child:nth-last-child(2){grid-column:span 2}
