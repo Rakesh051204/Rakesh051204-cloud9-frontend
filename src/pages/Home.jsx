@@ -874,7 +874,7 @@ useEffect(() => { try { if (incognito || !currentSessionId || !messages.length) 
             onCreateProject={handleCreateProject}
           />
           <div className="flex-1 overflow-hidden px-4" style={{ overscrollBehavior: 'none' }}>
-            <div className="min-h-full flex flex-col items-center justify-start pb-8" style={{ paddingTop: 'clamp(16px, 7vh, 90px)' }}>
+            <div className="min-h-full flex flex-col items-center justify-center stoic-centered" style={{ paddingTop: 0, paddingBottom: '9vh' }}>
               <div className="max-w-3xl w-full text-center">
                 {incognito ? (
                   <>
