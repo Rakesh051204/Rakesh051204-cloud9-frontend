@@ -94,3 +94,34 @@ window.addEventListener('click', (ev) => {
 supabase.auth.getSession().then(({ data }) => { user = data.session?.user || null; paint(); });
 supabase.auth.onAuthStateChange((_e, session) => { user = session?.user || null; paint(); });
 new MutationObserver(paint).observe(document.documentElement, { childList: true, subtree: true });
+/* UB-ICONS */
+const extra = document.createElement('style');
+extra.textContent = `
+#ub-card[data-flip] { filter: invert(1) hue-rotate(180deg) !important; }
+#ub-card[data-flip] img { filter: none !important; }
+#ub-card .row { display: flex !important; align-items: center; gap: 14px; }
+#ub-card .row svg { flex: none; width: 20px; height: 20px; }
+#ub-card .manage { display: flex; align-items: center; justify-content: center; gap: 10px; width: calc(100% - 28px); margin: 0 14px 12px; padding: 10px; border: 0; border-radius: 999px; background: #e9eef6; color: #1f1f1f; font-weight: 500; cursor: pointer; }`;
+document.head.appendChild(extra);
+
+const line = (d, c = '#444') => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const icons = {
+  settings: line('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'),
+  add: line('<path d="M12 5v14M5 12h14"/>', '#1a73e8'),
+  out: line('<path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9"/>'),
+};
+const labels = { settings: 'Settings', add: 'Add another account', out: 'Sign out' };
+const google = '<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.9c-.6 3-2.3 5.400-4.800 7.200l7.700 6c4.500-4.200 7.200-10.400 7.200-17.700z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-8-6.2a24 24 0 0 0 0 21.6z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.7-6c-2.2 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-8 6.2C6.5 42.600 14.6 48 24 48z"/></svg>';
+
+new MutationObserver(() => {
+  const card = document.getElementById('ub-card');
+  if (!card || card.dataset.done) return;
+  card.dataset.done = '1';
+  if ([document.documentElement, document.body].some((e) => getComputedStyle(e).filter.includes('invert'))) card.dataset.flip = '1';
+  card.querySelectorAll('.row').forEach((b) => { b.innerHTML = icons[b.dataset.a] + `<span>${labels[b.dataset.a]}</span>`; });
+  const manage = document.createElement('button');
+  manage.className = 'manage';
+  manage.innerHTML = google + '<span>Manage your Google Account</span>';
+  manage.addEventListener('click', () => window.open('https://myaccount.google.com', '_blank'));
+  card.querySelector('.me').after(manage);
+}).observe(document.body, { childList: true });
