@@ -56,3 +56,79 @@ const add = () => document.querySelectorAll('aside button[title="Account menu"]'
   old.after(b);
 });
 new MutationObserver(add).observe(document.documentElement, { childList: true, subtree: true });
+/* QN-TABS */
+const more = document.createElement('style');
+more.textContent = `
+#qn nav, #qn .line { display: flex; gap: 6px; }
+#qn nav button { flex: 1; background: transparent; color: inherit; }
+#qn nav button.on { background: #d3e3fd; color: #0b57d0; font-weight: 600; }
+#qn .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+#qn input[type="text"] { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #c5cede; border-radius: 8px; background: #fff; color: #111; }
+#qn .task { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #fff; color: #111; }
+#qn .task span { flex: 1; overflow-wrap: anywhere; }
+#qn .big { margin: auto; font-size: 52px; font-weight: 600; }
+#qn .ball { margin: auto; width: 110px; height: 110px; border-radius: 50%; background: #7fb0ff; animation: qnb 10s ease-in-out infinite; }
+@keyframes qnb { 0%, 100% { transform: scale(.6); } 40%, 60% { transform: scale(1.3); } }`;
+document.head.appendChild(more);
+
+const load = () => { try { return JSON.parse(localStorage.getItem('stoic_todos')) || []; } catch { return []; } };
+const save = (list) => { try { localStorage.setItem('stoic_todos', JSON.stringify(list)); } catch {} };
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+let end = 0;
+const clock = () => {
+  const s = Math.max(0, Math.round((end - Date.now()) / 1000));
+  return end && !s ? 'Done!' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+setInterval(() => { const t = document.querySelector('#qn .big'); if (t) t.textContent = clock(); }, 500);
+
+const todo = (pane) => {
+  const list = load();
+  const input = el('input', { type: 'text', placeholder: 'New task' });
+  const redraw = () => { save(list); pane.replaceChildren(); todo(pane); };
+  const add = () => { if (input.value.trim()) { list.push({ t: input.value.trim(), d: false }); redraw(); } };
+  input.onkeydown = (e) => { if (e.key === 'Enter') add(); };
+  pane.append(el('div', { className: 'line' }, input, el('button', { textContent: 'Add', onclick: add })));
+  list.forEach((task, i) => {
+    const tick = el('input', { type: 'checkbox', checked: task.d, onchange: () => { task.d = tick.checked; redraw(); } });
+    const text = el('span', { textContent: task.t });
+    if (task.d) text.style.textDecoration = 'line-through';
+    pane.append(el('div', { className: 'task' }, tick, text, el('button', { textContent: '×', onclick: (e) => { e.stopPropagation(); list.splice(i, 1); redraw(); } })));
+  });
+};
+const views = {
+  'To-do': todo,
+  Timer: (pane) => pane.append(el('div', { className: 'big', textContent: clock() }), el('div', { className: 'line' },
+    ...[5, 15, 25].map((m) => el('button', { textContent: m + ' min', onclick: () => { end = Date.now() + m * 60000; } })),
+    el('button', { textContent: 'Reset', onclick: () => { end = 0; } }))),
+  Breathe: (pane) => pane.append(el('div', { className: 'ball' }), el('small', { textContent: 'Breathe in as it grows, out as it shrinks.' })),
+};
+
+new MutationObserver(() => {
+  const box = document.getElementById('qn');
+  if (!box || box.querySelector('nav')) return;
+  const area = box.querySelector('textarea'), foot = box.querySelector('footer');
+  const pane = el('div', { className: 'pane' });
+  pane.hidden = true;
+  pane.style.display = 'none';
+  const send = el('button', { textContent: 'To chat', onclick: () => {
+    const target = document.querySelector('#root textarea');
+    if (!target || !area.value) return;
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(target, area.value);
+    target.dispatchEvent(new Event('input', { bubbles: true }));
+    box.remove();
+    target.focus();
+  } });
+  foot.append(send);
+  const nav = el('nav');
+  ['Notes', 'To-do', 'Timer', 'Breathe'].forEach((name) => nav.append(el('button', { textContent: name, className: name === 'Notes' ? 'on' : '', onclick: (e) => {
+    nav.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.target));
+    const notes = name === 'Notes';
+    area.style.display = foot.style.display = notes ? '' : 'none';
+    pane.style.display = notes ? 'none' : 'flex';
+    pane.hidden = notes;
+    pane.replaceChildren();
+    if (!notes) views[name](pane);
+  } })));
+  box.querySelector('header').after(nav);
+  area.after(pane);
+}).observe(document.body, { childList: true });
