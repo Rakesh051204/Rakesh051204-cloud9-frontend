@@ -73,3 +73,10 @@ new MutationObserver(() => {
   const box = document.getElementById('nt');
   if (box && [document.documentElement, document.body].some((e) => getComputedStyle(e).filter.includes('invert'))) box.setAttribute('data-flip', '');
 }).observe(document.body, { childList: true });
+/* NT-LIGHT */
+const lightStyle = document.createElement('style');
+lightStyle.textContent = `
+#nt.light { --fg: #111; --soft: #444; background: #eef2f8 !important; border: 1px solid #c5cede !important; box-shadow: 0 10px 40px rgba(20,30,60,.28) !important; }
+#nt.light nav button.on { background: #d3e3fd !important; color: #0b57d0 !important; }
+#nt.light article { background: #fff; border: 1px solid #d9dfeb; border-radius: 12px; padding: 14px; margin-bottom: 10px; }`;
+document.head.appendChild(lightStyle);
