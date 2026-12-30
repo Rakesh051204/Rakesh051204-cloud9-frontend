@@ -5,11 +5,14 @@ document.querySelectorAll('link[rel*="icon"]').forEach((l) => l.remove());
 document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon', type: 'image/svg+xml', href: icon }));
 
 const chatName = () => {
-  for (const b of document.querySelectorAll('#root button')) {
-    if (b.closest('aside') || !b.querySelector('svg[class*="chevron-down"]')) continue;
-    const r = b.getBoundingClientRect();
-    const text = b.textContent.trim();
-    if (r.width && r.top >= 0 && r.top < 110 && text.length > 1) return text;
+  const side = document.querySelector('#root aside');
+  const edge = side ? Math.max(0, side.getBoundingClientRect().right) : 0;
+  for (const el of document.querySelectorAll('#root :is(button, span, div, h1, h2, h3, p)')) {
+    if (el.childElementCount || el.closest('aside, .mb-bar, .stoic-rich')) continue;
+    const text = el.textContent.trim();
+    if (text.length < 2) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width && r.top >= 0 && r.top < 70 && r.left >= edge && r.left < edge + 90 && parseInt(getComputedStyle(el).fontWeight, 10) >= 500) return text;
   }
   return '';
 };
