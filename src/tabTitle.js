@@ -15,9 +15,9 @@ const chatName = () => {
 };
 const firstQuestion = () => {
   for (const el of document.querySelectorAll('#root div, #root p')) {
-    const text = el.textContent.trim();
+    const text = (el.innerText || '').trim();
     if (!text || text.length > 2000 || !el.parentElement) continue;
-    if (el.closest('aside, button, a, form, .stoic-rich, .mb-bar') || el.querySelector('button, a, input, textarea')) continue;
+    if (el.closest('aside, button, a, form, style, script, .stoic-rich, .mb-bar, [class*=umd]') || el.querySelector('button, a, input, textarea, style, script, h1, h2, h3, table, pre, ul, ol')) continue;
     const s = getComputedStyle(el);
     if (parseFloat(s.borderTopLeftRadius) < 12 || s.backgroundColor === 'rgba(0, 0, 0, 0)' || s.backgroundColor === 'transparent') continue;
     const r = el.getBoundingClientRect(), p = el.parentElement.getBoundingClientRect();
