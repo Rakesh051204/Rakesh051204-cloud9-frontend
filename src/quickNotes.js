@@ -100,7 +100,22 @@ const views = {
   Timer: (pane) => pane.append(el('div', { className: 'big', textContent: clock() }), el('div', { className: 'line' },
     ...[5, 15, 25].map((m) => el('button', { textContent: m + ' min', onclick: () => { end = Date.now() + m * 60000; } })),
     el('button', { textContent: 'Reset', onclick: () => { end = 0; } }))),
-  Breathe: (pane) => pane.append(el('div', { className: 'ball' }), el('small', { textContent: 'Breathe in as it grows, out as it shrinks.' })),
+  Calc: (pane) => {
+    const input = el('input', { type: 'text', placeholder: 'e.g. 250*12+40' });
+    input.style.flex = 'none';
+    const out = el('div', { className: 'big', textContent: '0' });
+    input.oninput = () => {
+      const sum = input.value;
+      if (!/^[\d+\-*/(). ]+$/.test(sum)) { out.textContent = sum ? '...' : '0'; return; }
+      try {
+        const value = Function('"use strict"; return (' + sum + ')')();
+        out.textContent = Number.isFinite(value) ? String(Math.round(value * 1e8) / 1e8) : '...';
+      } catch { out.textContent = '...'; }
+    };
+    input.onkeydown = (e) => { if (e.key === 'Enter' && out.textContent !== '...') { input.value = out.textContent; } };
+    pane.append(input, out);
+    setTimeout(() => input.focus());
+  },
 };
 
 new MutationObserver(() => {
@@ -120,7 +135,7 @@ new MutationObserver(() => {
   } });
   foot.append(send);
   const nav = el('nav');
-  ['Notes', 'To-do', 'Timer', 'Breathe'].forEach((name) => nav.append(el('button', { textContent: name, className: name === 'Notes' ? 'on' : '', onclick: (e) => {
+  ['Notes', 'To-do', 'Timer', 'Calc'].forEach((name) => nav.append(el('button', { textContent: name, className: name === 'Notes' ? 'on' : '', onclick: (e) => {
     nav.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.target));
     const notes = name === 'Notes';
     area.style.display = foot.style.display = notes ? '' : 'none';
