@@ -60,3 +60,16 @@ const add = () => document.querySelectorAll('aside button[title="Account menu"]'
   old.after(b);
 });
 new MutationObserver(add).observe(document.documentElement, { childList: true, subtree: true });
+/* NT-FIX */
+const fixStyle = document.createElement('style');
+fixStyle.textContent = `
+#nt[data-flip] { filter: invert(1) hue-rotate(180deg) !important; }
+#nt { padding: 20px 20px 8px !important; text-align: left; }
+#nt h3 { line-height: 1.3; }
+#nt nav { display: flex; gap: 6px; margin-left: -2px; }
+#nt nav button { margin: 0 !important; }`;
+document.head.appendChild(fixStyle);
+new MutationObserver(() => {
+  const box = document.getElementById('nt');
+  if (box && [document.documentElement, document.body].some((e) => getComputedStyle(e).filter.includes('invert'))) box.setAttribute('data-flip', '');
+}).observe(document.body, { childList: true });
