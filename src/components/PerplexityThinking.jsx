@@ -220,6 +220,101 @@ function FilmStep({ st }) {
   );
 }
 
+const BRANDS = { tesla: "tesla.com", bmw: "bmw.com", audi: "audi.com", mercedes: "mercedes-benz.com", toyota: "toyota.com", honda: "honda.com", hyundai: "hyundai.com", tata: "tatamotors.com", mahindra: "mahindra.com", suzuki: "suzuki.com", kia: "kia.com", ford: "ford.com", porsche: "porsche.com", ferrari: "ferrari.com", lamborghini: "lamborghini.com", apple: "apple.com", iphone: "apple.com", samsung: "samsung.com", google: "google.com", microsoft: "microsoft.com", nvidia: "nvidia.com", amazon: "amazon.com", openai: "openai.com", anthropic: "anthropic.com", perplexity: "perplexity.ai", spacex: "spacex.com", netflix: "netflix.com" };
+const TOPICS = [
+  [/\b(cars?|vehicles?|suv|sedan)\b/i, "\uD83D\uDE97"],
+  [/\b(bikes?|motorcycles?|scooters?)\b/i, "\uD83C\uDFCD\uFE0F"],
+  [/\b(flights?|airlines?|planes?|airports?)\b/i, "\u2708\uFE0F"],
+  [/\b(rockets?|space|nasa|isro|planets?)\b/i, "\uD83D\uDE80"],
+  [/\b(movies?|films?|actors?|actress|series)\b/i, "\uD83C\uDFAC"],
+  [/\b(cricket|football|match|score|ipl)\b/i, "\uD83C\uDFC6"],
+  [/\b(health|disease|medicine|doctor|cancer)\b/i, "\uD83E\uDE7A"],
+  [/\b(food|recipes?|cook|diet)\b/i, "\uD83C\uDF72"],
+  [/\b(jobs?|hiring|resume|career)\b/i, "\uD83D\uDCBC"],
+  [/\b(stocks?|shares?|price|market|finance)\b/i, "\uD83D\uDCC8"],
+];
+function TopicLogo({ q }) {
+  const text = String(q || "");
+  const brand = text.toLowerCase().split(/[^a-z]+/).find((w) => Object.prototype.hasOwnProperty.call(BRANDS, w));
+  if (brand) return <Favicon domain={BRANDS[brand]} />;
+  const hit = TOPICS.find(([re]) => re.test(text));
+  return hit ? <span style={{ fontSize: 14, lineHeight: 1 }}>{hit[1]}</span> : <GlobeIcon />;
+}
+function BrowserSpin() {
+  const [id] = useState(() => "bs" + Math.random().toString(36).slice(2));
+  return (
+    <svg className="keep-color" width="18" height="18" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0 }}>
+      <style>{'@keyframes bsRoll{to{transform:translateX(-12px)}}.bs-roll{animation:bsRoll 1.2s linear infinite}'}</style>
+      <rect x="1.5" y="2.5" width="21" height="19" rx="4" stroke="#6b7280" strokeWidth="1.5" />
+      <path d="M1.5 7.5h21" stroke="#6b7280" strokeWidth="1.2" />
+      <circle cx="4.8" cy="5" r="1" fill="#ff5f57" />
+      <circle cx="8" cy="5" r="1" fill="#febc2e" />
+      <circle cx="11.2" cy="5" r="1" fill="#28c840" />
+      <clipPath id={id}><circle cx="12" cy="14.5" r="5.2" /></clipPath>
+      <circle cx="12" cy="14.5" r="5.2" fill="#3b82f6" />
+      <g clipPath={"url(#" + id + ")"} stroke="#fff" strokeWidth="1" fill="none">
+        <g className="bs-roll">
+          {[-1, 5, 11, 17, 23, 29].map((n) => <path key={n} d={"M" + n + " 8.5q4 6 0 12"} />)}
+        </g>
+        <path d="M6 14.5h12" />
+      </g>
+    </svg>
+  );
+}
+Object.assign(BRANDS, { chatgpt: "openai.com", claude: "claude.ai", gemini: "gemini.google.com", deepmind: "deepmind.google", meta: "meta.com", youtube: "youtube.com", github: "github.com", groq: "groq.com", mistral: "mistral.ai", grok: "x.ai", flipkart: "flipkart.com" });
+const BRAND_NAMES = { openai: "OpenAI", chatgpt: "ChatGPT", bmw: "BMW", spacex: "SpaceX", iphone: "iPhone", github: "GitHub", youtube: "YouTube", nvidia: "NVIDIA", deepmind: "DeepMind" };
+function BrandChip({ q, sources }) {
+  const words = String(q || "").toLowerCase().replace(/open ai/g, "openai").split(/[^a-z0-9]+/);
+  let word = words.find((w) => Object.prototype.hasOwnProperty.call(BRANDS, w));
+  let domain = word ? BRANDS[word] : "";
+  if (!domain) {
+    const found = (sources || []).map(domainOf).find((d) => d && words.includes(d.split(".")[0]) && d.split(".")[0].length > 2 && !/^(news|blog|wikipedia)$/.test(d.split(".")[0]));
+    if (found) { domain = found; word = found.split(".")[0]; }
+  }
+  if (!domain) return null;
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "1px 9px 1px 4px", borderRadius: 999, border: "1px solid " + LINE, color: MUTED, fontSize: 11.5 }}>
+      <Favicon domain={domain} />{BRAND_NAMES[word] || word.charAt(0).toUpperCase() + word.slice(1)}
+    </span>
+  );
+}
+const STOP = /^(what|whats|who|how|why|when|where|which|is|are|was|were|the|a|an|of|in|on|for|to|and|or|me|my|i|you|can|show|tell|give|please|do|does|did|about|with)$/i;
+const INTENTS = [
+  [/\b(best|top|recommend|suggest)\b/i, "Finding the best options"],
+  [/\b(vs|versus|compare|difference|better)\b/i, "Comparing choices"],
+  [/\b(price|cost|cheap|budget|under)\b/i, "Checking prices"],
+  [/\b(latest|news|today|current|new)\b/i, "Looking for the newest information"],
+  [/^\s*how\b/i, "Explaining how it works"],
+  [/^\s*who\b/i, "Identifying a person"],
+];
+function LiveInsight({ list, sources, elapsed }) {
+  const queries = list.filter((x) => x.kind === "search").flatMap((x) => x.queries || []);
+  const q = String(queries[0] || "");
+  if (!q) return null;
+  const all = (Array.isArray(sources) && sources.length ? sources : list.flatMap((x) => x.sources || []));
+  const sites = [...new Set(all.map(domainOf).filter(Boolean))];
+  const words = q.split(/\s+/).filter((w) => w.length > 1 && !STOP.test(w)).slice(0, 6);
+  const intent = (INTENTS.find(([re]) => re.test(q)) || [null, "Gathering facts"])[1];
+  const pop = (k) => ({ animation: "pxCardIn .4s ease both", animationDelay: (k * 0.25) + "s" });
+  return (
+    <div style={{ margin: "8px 0 4px 4px", maxWidth: 520, padding: "12px 14px", borderRadius: 14, border: "1px solid " + LINE }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, color: TEXT, fontSize: 13.5 }}>
+        <TopicLogo q={q} /><span className="px-shine">{intent}</span>
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
+        {words.map((w, k) => <span key={w + k} style={{ ...pop(k), padding: "3px 10px", borderRadius: 999, border: "1px solid " + LINE, color: TEXT, fontSize: 12 }}>{w}</span>)}
+      </div>
+      {sites.length ? (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10, alignItems: "center" }}>
+          {sites.slice(0, 10).map((d, k) => <span key={d} title={d} style={{ ...pop(k), display: "inline-flex" }}><Favicon domain={d} /></span>)}
+        </div>
+      ) : null}
+      <div style={{ marginTop: 10, color: MUTED, fontSize: 12 }}>
+        {queries.length + (queries.length === 1 ? " search" : " searches") + " \u00b7 " + sites.length + " sites" + (elapsed != null ? " \u00b7 " + elapsed + "s" : "")}
+      </div>
+    </div>
+  );
+}
 function Step({ st, idx, active, live, isOpen, onToggle, onShotOpen }) {
   const srcs = st.sources || [];
   const revealed = useReveal(srcs.length, live, idx);
@@ -234,15 +329,12 @@ function Step({ st, idx, active, live, isOpen, onToggle, onShotOpen }) {
         <span style={{ position: "absolute", left: -23, top: 5, background: "#0d0d0c", borderRadius: "50%" }}>
           <StoicFace size={16} mood={st.kind === "search" ? "search" : "think"} />
         </span>
-      ) : (
-        <span style={{ position: "absolute", left: -20, top: 12, width: 7, height: 7, borderRadius: "50%",
-          background: "#0d0d0c", border: "1px solid " + MUTED }} />
-      )}
+      ) : null}
       <button onClick={(e) => { e.stopPropagation(); if (canOpen) onToggle(); }}
         style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "none", border: "none",
           color: TEXT, cursor: canOpen ? "pointer" : "default", padding: "2px 0", fontSize: 13 }}>
-        {(canOpen || st.film || stepMeta(st.title).label !== "Search") && <StepIcon text={st.kind === "search" ? (st.queries || []).join(" ") : st.title} kind={(st.film && /video request|the story|the script|scene \d|narration|camera moves|scenes together|storyboard/i.test(st.title)) ? "video" : ((st.kind === "search" && st.queries && st.queries[0] ? QK[st.queries[0]] : "") || undefined)} size={15} live={!!(active && live)} color={active && live ? "#ffffff" : MUTED} />}
-        <span className={active ? "px-shine" : undefined}>{st.title}</span>{(function () { const m = stepMeta(st.kind === "search" ? (st.queries || []).join(" ") : st.title, (st.film && !/photo|image/i.test(st.title)) ? "video" : ((st.kind === "search" && st.queries && st.queries[0] ? QK[st.queries[0]] : "") || undefined)); return m.label !== "Search" ? <span style={{ padding: "0 7px", borderRadius: 999, border: "1px solid rgba(255,255,255,.14)", color: MUTED, fontSize: 10.5 }}>{m.label}</span> : null; })()}{st.film && st.pill ? <span style={{ marginLeft: 2, padding: "1px 8px", borderRadius: 999, border: "1px solid rgba(255,255,255,.18)", background: "rgba(255,255,255,.06)", color: MUTED, fontSize: 11 }}>{st.pill}</span> : null}{canOpen && srcs.length > 0 ? <span style={{ color: MUTED, fontSize: 11.5 }}>{" \u00b7 " + (live ? revealed + " of " + srcs.length : srcs.length) + " sources"}</span> : null}
+        {!canOpen && (st.film || stepMeta(st.title).label !== "Search") && <StepIcon text={st.kind === "search" ? (st.queries || []).join(" ") : st.title} kind={(st.film && /video request|the story|the script|scene \d|narration|camera moves|scenes together|storyboard/i.test(st.title)) ? "video" : ((st.kind === "search" && st.queries && st.queries[0] ? QK[st.queries[0]] : "") || undefined)} size={15} live={!!(active && live)} color={active && live ? "#ffffff" : MUTED} />}
+        {canOpen ? <BrowserSpin /> : null}<span className={active ? "px-shine" : undefined}>{st.title}</span>{canOpen ? <BrandChip q={(st.queries || []).join(" ")} sources={srcs} /> : (function () { const m = stepMeta(st.kind === "search" ? (st.queries || []).join(" ") : st.title, (st.film && !/photo|image/i.test(st.title)) ? "video" : ((st.kind === "search" && st.queries && st.queries[0] ? QK[st.queries[0]] : "") || undefined)); return m.label !== "Search" ? <span style={{ padding: "0 7px", borderRadius: 999, border: "1px solid rgba(255,255,255,.14)", color: MUTED, fontSize: 10.5 }}>{m.label}</span> : null; })()}{st.film && st.pill ? <span style={{ marginLeft: 2, padding: "1px 8px", borderRadius: 999, border: "1px solid rgba(255,255,255,.18)", background: "rgba(255,255,255,.06)", color: MUTED, fontSize: 11 }}>{st.pill}</span> : null}{canOpen && srcs.length > 0 ? <span style={{ color: MUTED, fontSize: 11.5 }}>{" \u00b7 " + (live ? revealed + " of " + srcs.length : srcs.length) + " sources"}</span> : null}
         {canOpen && <Chevron open={isOpen} />}
       </button>
       {st.film ? <FilmStep st={st} /> : null}
@@ -251,12 +343,12 @@ function Step({ st, idx, active, live, isOpen, onToggle, onShotOpen }) {
         <div style={{ paddingLeft: 22, marginTop: 4, animation: "pxFade .18s ease" }}>
           {st.queries.map((q, k) => (
             <div key={k} style={{ display: "flex", width: "fit-content", maxWidth: "100%", alignItems: "center", gap: 8, color: TEXT, fontSize: 12.5, padding: "4px 11px", margin: "3px 0", borderRadius: 999, border: "1px solid rgba(255,255,255,.18)", background: "rgba(255,255,255,.05)" }}>
-              <StepIcon text={q} kind={QK[q] || undefined} size={13} live={live && active} color={TEXT} /><Typed text={q} live={live && active} />
+              <TopicLogo q={q} /><Typed text={q} live={live && active} />
             </div>
           ))}
           {waiting && (
             <div style={{ display: "grid", gap: 8, padding: "6px 0" }}>
-              <ScanBlock />
+              <div style={{ display: "flex", alignItems: "center", gap: 9, color: MUTED, fontSize: 12.5 }}><BrowserSpin /><span className="px-shine">Searching the web</span></div>
               
               
             </div>
@@ -357,7 +449,121 @@ function SourceCards({ sources, images, live, onMore }) {
     </div>
   );
 }
-export default function PerplexityThinking({ steps, sources, images, streaming }) {
+const SCENE_CSS = `
+@keyframes stGlobe{to{transform:translateX(-54px)}}
+@keyframes stFlip{0%,12%{transform:rotateY(0deg)}60%,100%{transform:rotateY(-172deg)}}
+@keyframes stBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes stClap{0%,55%,100%{transform:rotate(0)}70%{transform:rotate(-24deg)}85%{transform:rotate(0)}}
+@keyframes stBar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+@keyframes stType{0%{transform:scaleX(0)}60%,100%{transform:scaleX(1)}}
+@keyframes stPin{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes stRip{0%{transform:scale(.3);opacity:.8}100%{transform:scale(1.6);opacity:0}}
+@keyframes stNote{0%{transform:translateY(10px);opacity:0}30%{opacity:1}100%{transform:translateY(-18px);opacity:0}}
+@keyframes stOrb{to{transform:rotate(360deg)}}
+@keyframes stLine{0%,100%{opacity:.3}50%{opacity:1}}
+.stGl{position:relative;width:54px;height:54px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 35% 30%,#5fa8ff 0%,#2b6fd6 55%,#1a3f94 100%);box-shadow:0 0 0 1px rgba(255,255,255,.18),0 4px 14px rgba(40,100,220,.35)}
+.stGl::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.38),rgba(255,255,255,0) 45%,rgba(0,0,20,.35) 100%)}
+.stBk{position:relative;width:64px;height:46px;perspective:320px;animation:stBob 2.4s ease-in-out infinite}
+.stBk b{position:absolute;top:2px;width:30px;height:42px;background:#2f4f9e;border-radius:3px}
+.stBk b.l{left:2px;border-radius:5px 1px 1px 5px}
+.stBk b.r{left:32px;border-radius:1px 5px 5px 1px}
+.stBk i{position:absolute;top:4px;left:32px;width:28px;height:38px;background:#f6efdc;border-radius:1px 3px 3px 1px;transform-origin:left center;animation:stFlip 2.6s ease-in-out infinite alternate;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+`;
+
+const SCENE_RULES = [];
+const SCENE_LABEL = {
+  globe: "Searching the web", books: "Reading and reviewing sources", film: "Checking film details",
+  chart: "Crunching the numbers", code: "Working through the code", news: "Scanning the latest news",
+  music: "Listening for the details", pin: "Looking up places", atom: "Digging into the science",
+};
+
+function StoicScene({ list }) {
+  return null; /* no-scene */
+  const arr = Array.isArray(list) ? list : [];
+  const last = arr[arr.length - 1];
+  const txt = arr.map((x) => [x && x.title, x && x.text, ((x && x.queries) || []).join(" ")].join(" ")).join(" ");
+  let kind = (!last || last.kind === "search") ? "globe" : "books";
+  for (let i = 0; i < SCENE_RULES.length; i++) { if (SCENE_RULES[i][1].test(txt)) { kind = SCENE_RULES[i][0]; break; } }
+  let art = null;
+  if (kind === "globe") {
+    art = (
+      <div className="stGl">
+        <svg viewBox="0 0 200 54" width="108" height="54" style={{ display: "block", animation: "stGlobe 5s linear infinite" }}>
+          {[0, 100].map((o) => (
+            <g key={o} transform={`translate(${o} 0)`} fill="#8fd3a6" opacity=".95">
+              <path d="M8 14c6-5 16-4 20 2 3 5-2 9-8 9-3 5-10 3-12-3-2-3-2-6 0-8z" />
+              <path d="M44 28c7-3 15 0 16 7 1 7-6 14-11 11-6-3-9-14-5-18z" />
+              <path d="M70 10c8-4 20-2 22 5 1 6-8 8-13 7-6-1-14-7-9-12z" />
+            </g>
+          ))}
+        </svg>
+      </div>
+    );
+  } else if (kind === "books") {
+    art = (
+      <div className="stBk">
+        <b className="l" /><b className="r" />
+        <i /><i style={{ animationDelay: ".35s" }} /><i style={{ animationDelay: ".7s" }} />
+      </div>
+    );
+  } else if (kind === "film") {
+    art = (
+      <div style={{ position: "relative", width: 54, height: 54 }}>
+        <div style={{ position: "absolute", left: 4, right: 4, top: 20, bottom: 4, background: "#2b2b2e", borderRadius: 4, border: "1px solid rgba(255,255,255,.25)" }} />
+        <div style={{ position: "absolute", left: 4, right: 4, top: 9, height: 11, borderRadius: 3, transformOrigin: "left bottom", animation: "stClap 1.8s ease-in-out infinite", background: "repeating-linear-gradient(115deg,#f2f2f0 0 7px,#222 7px 14px)" }} />
+      </div>
+    );
+  } else if (kind === "chart") {
+    art = (
+      <div className="stChartArt" style={{ display: "flex", alignItems: "flex-end", gap: 5, height: 50 }}>
+        {[0, 1, 2, 3, 4].map((i) => <span key={i} style={{ display: "block", width: 8, height: 46, borderRadius: 2, background: "#4f9cf9", transformOrigin: "bottom", animation: "stBar 1.4s ease-in-out " + (i * 0.18) + "s infinite" }} />)}
+      </div>
+    );
+  } else if (kind === "code") {
+    art = (
+      <div style={{ width: 64, height: 48, borderRadius: 8, background: "#14161c", border: "1px solid rgba(255,255,255,.2)", padding: 8, display: "flex", flexDirection: "column", gap: 6, boxSizing: "border-box" }}>
+        {[["#7ee787", 70], ["#79c0ff", 48], ["#ffa657", 58]].map((c, i) => <span key={i} style={{ display: "block", height: 4, width: c[1] + "%", borderRadius: 2, background: c[0], transformOrigin: "left", animation: "stType 2.2s ease-in-out " + (i * 0.45) + "s infinite" }} />)}
+      </div>
+    );
+  } else if (kind === "news") {
+    art = (
+      <div style={{ width: 52, height: 48, borderRadius: 6, background: "#f1ede2", padding: 6, display: "flex", flexDirection: "column", gap: 5, boxSizing: "border-box" }}>
+        <span style={{ display: "block", height: 8, borderRadius: 2, background: "#333" }} />
+        {[0, 1, 2].map((i) => <span key={i} style={{ display: "block", height: 3, borderRadius: 2, background: "#777", animation: "stLine 1.4s ease-in-out " + (i * 0.25) + "s infinite" }} />)}
+      </div>
+    );
+  } else if (kind === "music") {
+    art = (
+      <div style={{ position: "relative", width: 54, height: 54 }}>
+        {["\u266A", "\u266B", "\u2669"].map((n, i) => <span key={i} style={{ position: "absolute", left: 6 + i * 15, bottom: 8, fontSize: 21, color: "#d6409f", animation: "stNote 1.8s ease-out " + (i * 0.5) + "s infinite" }}>{n}</span>)}
+      </div>
+    );
+  } else if (kind === "pin") {
+    art = (
+      <div style={{ position: "relative", width: 54, height: 54 }}>
+        <span style={{ position: "absolute", left: 15, top: 38, width: 24, height: 10, borderRadius: "50%", border: "2px solid #4f9cf9", animation: "stRip 1.4s ease-out infinite" }} />
+        <svg viewBox="0 0 24 24" width="34" height="34" style={{ position: "absolute", left: 10, top: 2, animation: "stPin 1.2s ease-in-out infinite" }}>
+          <path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z" fill="#e5484d" /><circle cx="12" cy="9" r="2.6" fill="#fff" />
+        </svg>
+      </div>
+    );
+  } else {
+    art = (
+      <div style={{ position: "relative", width: 54, height: 54, animation: "stOrb 3s linear infinite" }}>
+        {[0, 60, 120].map((r) => <span key={r} style={{ position: "absolute", left: 3, top: 15, width: 48, height: 24, border: "1.6px solid #8b7cf6", borderRadius: "50%", transform: "rotate(" + r + "deg)" }} />)}
+        <span style={{ position: "absolute", left: 23, top: 23, width: 8, height: 8, borderRadius: "50%", background: "#f2b84b" }} />
+      </div>
+    );
+  }
+  return (
+    <div className="keep-color" style={{ display: "flex", alignItems: "center", gap: 16, padding: "10px 2px 6px" }}>
+      <style>{SCENE_CSS}</style>
+      {art}
+      <span style={{ fontSize: 12.5, color: MUTED }}>{SCENE_LABEL[kind]}</span>
+    </div>
+  );
+}
+function VoiceQuiet({ steps, sources, images, streaming }) {
   const [open, setOpen] = useState(false); const [manual, setManual] = useState(null);
   const [openStep, setOpenStep] = useState({});
   useEffect(() => { if (!streaming) return undefined; document.documentElement.setAttribute("data-stoic-live", "1"); return () => document.documentElement.setAttribute("data-stoic-live", "0"); }, [streaming]);
@@ -387,13 +593,20 @@ export default function PerplexityThinking({ steps, sources, images, streaming }
     if (prev.current && !streaming) {
       if (T.start && T.secs == null) T.secs = Math.max(1, Math.round((Date.now() - T.start) / 1000));
       setElapsed(T.secs);
-      setOpen(false); setManual(null);
+      setOpen(false); setManual(null); setHideAll(true); _autoOpen.current = false;
     }
     
     prev.current = !!streaming;
   }, [streaming]);
 
   const fullList = normSteps(steps, sources);
+  const _autoOpen = useRef(false);
+  useEffect(() => {
+    if (!streaming) return;
+    if (_autoOpen.current) return;
+    const web = fullList.some((x) => x.kind === "search") || (Array.isArray(sources) && sources.length > 0);
+    if (web) { _autoOpen.current = true; setHideAll(false); }
+  });
   const [vis, setVis] = useState(1);
   useEffect(() => {
     if (!streaming) return undefined;
@@ -425,12 +638,14 @@ export default function PerplexityThinking({ steps, sources, images, streaming }
         {list.length > 0 && <span role="button" title={hideAll ? "Show steps" : "Hide steps"} onClick={(e) => { e.stopPropagation(); setHideAll(!hideAll); }} style={{ display: "inline-flex", padding: "4px 6px", cursor: "pointer" }}><Chevron open={!hideAll} /></span>}
         
       </button>
+      {streaming && !hideAll ? <StoicScene list={list} /> : null}
 
       
 
       {false && streaming && hideAll && list.length > 0 && (<div style={{ marginLeft: 30, marginTop: 2, color: MUTED, fontSize: 12.5, animation: "pxFade .25s ease" }}>{(function () { const c = list[list.length - 1]; return c.kind === "search" ? (c.queries[c.queries.length - 1] ? "Searching: " + c.queries[c.queries.length - 1] : "Searching the web") : c.title; })()}</div>)}
       {canvas && <SearchCanvas list={fullList} streaming={!!streaming} elapsed={elapsed} pin={canvasPin} onClose={() => { setCanvas(false); setCanvasPin(null); }} />}
 
+      {streaming && shown ? <LiveInsight list={fullList} sources={sources} elapsed={elapsed} /> : null}
       {shown && list.length > 0 && (
         <div style={{ marginTop: 6, marginLeft: 4, paddingLeft: 16, borderLeft: "1px solid " + LINE, animation: "pxFade .18s ease" }}>
           {list.map((st, i) => {
@@ -445,4 +660,10 @@ export default function PerplexityThinking({ steps, sources, images, streaming }
       )}
       </div>
   );
+}
+export default function PerplexityThinking(props) {
+  let found = false;
+  try { found = /"url":"http/.test(JSON.stringify(props)); } catch (e) { found = true; }
+  if (window.__voiceOpen && !found) return null;
+  return <VoiceQuiet {...props} />;
 }

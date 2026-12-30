@@ -21,6 +21,19 @@ if (typeof document !== 'undefined' && !document.getElementById('st-cite-css3'))
   document.head.appendChild(st);
 }
 
+if (typeof document !== 'undefined' && !document.getElementById('st-cite-css4')) {
+  const st4 = document.createElement('style');
+  st4.id = 'st-cite-css4';
+  st4.textContent = '.st-cite{background:rgba(128,128,128,0.13)!important;font-family:"Google Sans","DM Sans",Inter,system-ui,sans-serif!important;font-size:12px!important;font-weight:400!important;padding:2px 10px!important;margin:0 0 0 6px!important;color:rgba(128,128,128,1)!important;border-radius:999px!important;transition:background .15s!important}.st-cite:hover,.st-cite:active{background:rgba(128,128,128,0.24)!important}::highlight(stoic-cite){background:transparent!important;color:inherit!important}';
+  document.head.appendChild(st4);
+}
+if (typeof document !== 'undefined' && !document.getElementById('st-cite-css5')) {
+  const st5 = document.createElement('style');
+  st5.id = 'st-cite-css5';
+  st5.textContent = '.st-cite{background:rgba(128,128,128,0.26)!important;color:inherit!important;opacity:.92;font-size:12.5px!important;font-weight:500!important;padding:3px 11px!important}.st-cite:hover,.st-cite:active{background:rgba(128,128,128,0.38)!important;opacity:1}';
+  document.head.appendChild(st5);
+}
+if (typeof document !== 'undefined' && !document.getElementById('st-cite-nohl')) { const sh = document.createElement('style'); sh.id = 'st-cite-nohl'; sh.textContent = '::highlight(stoic-cite){background:transparent!important;color:inherit!important}'; document.head.appendChild(sh); }
 function clearHighlight() {
   try { if (window.CSS && CSS.highlights) CSS.highlights.delete('stoic-cite'); } catch (e) {}
 }
@@ -73,7 +86,7 @@ function Chip({ list, onOpen }) {
   const C = (r, g, b, a = 1) => 'rgba(' + (inv ? 255 - r : r) + ',' + (inv ? 255 - g : g) + ',' + (inv ? 255 - b : b) + ',' + a + ')';
   const first = list[0];
   const more = list.length - 1;
-  const label = nameOf(first) + (more > 0 ? ' + ' + more : '');
+  const _chipName = (() => { const n = nameOf(first) || ''; if (n.length <= 16) return n; const h = String(hostOf(first) || '').replace(/^www\./, ''); const p = h.split('.'); const b = p.length > 1 ? p[p.length - 2] : ''; const s = (b && b.length <= 18) ? b : n.slice(0, 14); return s.charAt(0).toUpperCase() + s.slice(1); })(); const label = _chipName + (more > 0 ? ' + ' + more : '');
   const enter = () => {
     clearTimeout(tm.current);
     if (ref.current) {
@@ -81,7 +94,7 @@ function Chip({ list, onOpen }) {
       const left = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - 348));
       const above = r.bottom + 300 > window.innerHeight && r.top > 320;
       setPos({ left, above, top: above ? r.top - 8 : r.bottom + 8 });
-      highlight(ref.current, inv);
+      /* no-hl */
     }
     tm.current = setTimeout(() => setShow(true), 160);
   };

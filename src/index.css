@@ -311,4 +311,14 @@ pre, table { max-width: 100%; overflow-x: auto; }
 .gen-main{object-position:50% 18% !important}
 
 /* sb-claude */
-*{scrollbar-width:thin !important;scrollbar-color:rgba(255,255,255,.30) transparent !important}
+*{scrollbar-width:thin !important;scrollbar-color:rgba(128,128,128,.55) transparent !important}
+
+/* sb-grey2 */
+*{scrollbar-width:thin !important;scrollbar-color:rgba(128,128,128,.55) transparent !important}
+*::-webkit-scrollbar{width:8px;height:8px;background:transparent}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:rgba(128,128,128,.55);border-radius:999px}
+*::-webkit-scrollbar-thumb:hover{background:rgba(128,128,128,.8)}
+/* STOIC-HEADINGS */
+#root h2 { font-size: 1.2rem !important; line-height: 1.4 !important; font-weight: 650 !important; margin: 16px 0 6px !important; }
+#root h3 { font-size: 1.05rem !important; line-height: 1.4 !important; font-weight: 650 !important; margin: 12px 0 4px !important; }

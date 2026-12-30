@@ -1,3 +1,37 @@
+import { useEffect as mbEffect } from 'react';
+import { Menu as MbMenu, SquarePen as MbNew } from 'lucide-react';
+
+const MB_CSS = `
+.mb-bar, .mb-shade { display: none; }
+@media (max-width: 700px) {
+  html, body { height: 100%; overflow: hidden; }
+  #root { height: 100dvh !important; box-sizing: border-box; padding-top: calc(52px + env(safe-area-inset-top, 0px)) !important; }
+  #root .h-screen, #root .min-h-screen { height: 100% !important; min-height: 0 !important; }
+  .mb-bar { display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 35; height: calc(52px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 8px 0; box-sizing: border-box; align-items: center; justify-content: space-between; background: #000000; color: #f2f2f0; }
+  .mb-bar button { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: none; background: transparent; color: inherit; }
+  .mb-shade.on { display: block; position: fixed; inset: 0; z-index: 45; background: rgba(127,127,127,0.45); }
+  #root aside.fixed { z-index: 50 !important; padding-top: env(safe-area-inset-top, 0px); }
+  #root aside.fixed.stoic-sbw { width: 82vw !important; max-width: 320px !important; }
+  #root aside.fixed ~ * { margin-left: 0 !important; padding-left: 0 !important; width: 100% !important; }
+  #root .stoic-suggest { display: none !important; }
+  #root .mx-composer { position: fixed !important; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 30; width: auto !important; max-width: none !important; margin: 0 !important; }
+}
+`;
+
+function MobileBar({ open, setOpen, onNewChat }) {
+  mbEffect(() => { if (window.innerWidth <= 700) setOpen(false); }, []);
+  return (
+    <>
+      <style>{MB_CSS}</style>
+      <div className="mb-bar">
+        <button type="button" aria-label="Open menu" onClick={() => setOpen(true)}><MbMenu size={22} /></button>
+        <span style={{ fontSize: 17, fontWeight: 600 }}>Stoic</span>
+        <button type="button" aria-label="New chat" onClick={() => { setOpen(false); onNewChat(); }}><MbNew size={20} /></button>
+      </div>
+      <div className={'mb-shade' + (open ? ' on' : '')} onClick={() => setOpen(false)} />
+    </>
+  );
+}
 import confirmDeleteChat from './ConfirmDeleteModal.jsx';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -100,6 +134,7 @@ function __HoverCard({ p }) {
   const ttl = (e, v) => { const t = e.currentTarget.querySelector('[data-hp-title]'); if (t) t.style.textDecoration = v; };
   return (
     <div
+      ref={(el) => stoicBeside(el, 264)}
       onMouseEnter={(e) => { clearTimeout(__hpH); ttl(e, 'underline'); }}
       onMouseLeave={(e) => { ttl(e, 'none'); __hpLeave(p.set); }}
       onClick={(e) => { e.stopPropagation(); clearTimeout(__hpH); if (p.open) p.open(); }}
@@ -216,7 +251,7 @@ export default function Sidebar({
   const [renameValue, setRenameValue] = useState('');
   const [loadError, setLoadError] = useState(null);
   const [busyId, setBusyId] = useState(null);
-  useEffect(() => { const h = (e) => setBusyId(e.detail && e.detail.busy ? (e.detail.id || '__current') : null); window.addEventListener('stoic:busy', h); return () => window.removeEventListener('stoic:busy', h); }, []);
+  /* spin-v1 */ useEffect(() => { const own = { v: null }; const h = (e) => { const d = e.detail || {}; if (!d.busy) { own.v = null; setBusyId(null); return; } const id = d.id || '__current'; if (own.v === null || (own.v === '__current' && id !== '__current')) own.v = id; setBusyId(own.v); }; window.addEventListener('stoic:busy', h); return () => window.removeEventListener('stoic:busy', h); }, []);
 
   const refreshConversations = useCallback(async () => {
     try {
@@ -279,7 +314,6 @@ export default function Sidebar({
   }, [onNewChat, sidebarOpen, setSidebarOpen]);
 
   const navItems = [
-    { id: 'agent', label: 'Agent', icon: Bot },
     { id: 'plugins', label: 'Plugins', icon: Puzzle },
     { id: 'artefacts', label: 'Artefacts', icon: Layers },
     { id: 'scheduled', label: 'Scheduled', icon: Clock },
@@ -465,7 +499,7 @@ export default function Sidebar({
 
     return (
       <div key={session.id} className="relative group/row" onMouseEnter={(e) => __hpEnter(e, session, setHoverPrev, () => { setHoverPrev(null); if (onSessionClick) onSessionClick(session.id); if (window.innerWidth < 768) setSidebarOpen(false); })} onMouseLeave={() => __hpLeave(setHoverPrev)}>
-        {(busyId && (busyId === session.id || (busyId === '__current' && isActive))) ? <span className="group-hover/row:hidden" style={{ position: 'absolute', left: 10, top: '50%', marginTop: -11, zIndex: 2, pointerEvents: 'none', transform: 'scale(0.7)', transformOrigin: 'left center' }}><DiceLoader /></span> : null}
+        {(busyId && (busyId === session.id || (busyId === '__current' && isActive))) ? <span className="group-hover/row:hidden" style={{ position: 'absolute', right: 12, top: '50%', marginTop: -8, zIndex: 2, pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: 3 }}><style>{'@keyframes stoicHgFlip{0%,84%{transform:rotate(0deg)}96%,100%{transform:rotate(180deg)}}@keyframes stoicHgTop{0%{transform:scaleY(1)}84%,100%{transform:scaleY(0.04)}}@keyframes stoicHgBot{0%{transform:scaleY(0.04)}84%,100%{transform:scaleY(1)}}@keyframes stoicHgFall{0%,3%{opacity:0}8%,80%{opacity:1}86%,100%{opacity:0}}@keyframes stoicHgDash{to{stroke-dashoffset:-3}}@keyframes stoicHgGr{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(7px);opacity:0}}.stHgW{display:block;animation:stoicHgFlip 4.6s cubic-bezier(.6,0,.3,1) infinite}.stHgT,.stHgB{transform-box:fill-box;transform-origin:50% 100%}.stHgT{animation:stoicHgTop 4.6s linear infinite}.stHgB{animation:stoicHgBot 4.6s linear infinite}.stHgF{stroke-dasharray:1.6 1.4;animation:stoicHgFall 4.6s linear infinite,stoicHgDash .45s linear infinite}.stHgGr{animation:stoicHgGr .55s linear infinite}div:hover > .stHgSlot{right:44px!important;transition:right .15s ease}'}</style><svg className="stHgW" width="24" height="24" viewBox="0 0 24 24" fill="none"><defs><linearGradient id="stHgG4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FBF1D6" /><stop offset="1" stopColor="#E2BF7A" /></linearGradient><clipPath id="stHgClip4"><path d="M6.5 3.4H17.5V5C17.5 8.6 14 10.6 12.7 12C14 13.4 17.5 15.4 17.5 19V20.6H6.5V19C6.5 15.4 10 13.4 11.3 12C10 10.6 6.5 8.6 6.5 5Z" /></clipPath></defs><path d="M6.5 3.4H17.5V5C17.5 8.6 14 10.6 12.7 12C14 13.4 17.5 15.4 17.5 19V20.6H6.5V19C6.5 15.4 10 13.4 11.3 12C10 10.6 6.5 8.6 6.5 5Z" fill="rgba(170,178,200,0.14)" /><g clipPath="url(#stHgClip4)"><rect className="stHgT" x="5" y="3" width="14" height="9.2" fill="url(#stHgG4)" /><path className="stHgB" d="M5 21H19V19.8C16.8 19.3 14.4 16.4 12 15C9.6 16.4 7.2 19.3 5 19.8Z" fill="url(#stHgG4)" /></g><path className="stHgF" d="M12 11.6V17.4" stroke="#F3DDA6" strokeWidth="0.8" strokeLinecap="round" /><circle className="stHgGr" cx="12" cy="12.4" r="0.55" fill="#F6E6BC" /><circle className="stHgGr" cx="12" cy="12.4" r="0.5" fill="#F6E6BC" style={{ animationDelay: '0.18s' }} /><circle className="stHgGr" cx="12" cy="12.4" r="0.45" fill="#F6E6BC" style={{ animationDelay: '0.36s' }} /><path d="M5.2 2.7H18.8M5.2 21.3H18.8" stroke="#A9AFBF" strokeWidth="1.5" strokeLinecap="round" /><path d="M6.5 3.4V5C6.5 8.6 10 10.6 11.3 12C10 13.4 6.5 15.4 6.5 19V20.6M17.5 3.4V5C17.5 8.6 14 10.6 12.7 12C14 13.4 17.5 15.4 17.5 19V20.6" stroke="#A9AFBF" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" /></svg></span> : null}
         <button
           onClick={() => {
             if (isRenaming) return;
@@ -477,7 +511,7 @@ export default function Sidebar({
           }`}
           title=""
         >
-          {isActive && !isRenaming ? <span style={{ position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 3, background: color }} /> : null}{session.is_pinned && !isRenaming ? <span className="flex-shrink-0 flex items-center" style={{ width: 18, height: 18 }}><StoicFace mood="smile" size={18} look={false} /></span> : <Icon size={15} style={{ color }} className={'flex-shrink-0' + ((busyId && (busyId === session.id || (busyId === '__current' && isActive))) ? ' opacity-0 group-hover/row:opacity-100' : '')} />}
+          {isActive && !isRenaming ? <span style={{ position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 3, background: color }} /> : null}{session.is_pinned && !isRenaming ? <span className="flex-shrink-0 flex items-center" style={{ width: 18, height: 18 }}><StoicFace mood="smile" size={18} look={false} /></span> : <Icon size={15} style={{ color }} className={'flex-shrink-0' + ((busyId && (busyId === session.id || (busyId === '__current' && isActive))) ? '' : '')} />}
           {isRenaming ? (
             <input
               autoFocus
@@ -494,7 +528,7 @@ export default function Sidebar({
           ) : (
             <><span className="flex-1 min-w-0 truncate group-hover/row:pr-8">{session.title || 'Untitled'}</span>{(() => { try { return localStorage.getItem('stoic_builds_' + session.id) ? <span className="flex-shrink-0 text-[10px] text-gray-500 group-hover/row:hidden">built</span> : null } catch (e) { return null } })()}</>
           )}
-          {!isRenaming && (session.updatedAt || session.updated_at) ? <span className="flex-shrink-0 text-[11px] text-gray-500 group-hover/row:hidden">{__ago(session.updatedAt || session.updated_at)}</span> : null}{session.is_pinned && !isRenaming && (
+          {!isRenaming && !(busyId && (busyId === session.id || (busyId === '__current' && isActive))) && (session.updatedAt || session.updated_at) ? <span className="flex-shrink-0 text-[11px] text-gray-500 group-hover/row:hidden">{__ago(session.updatedAt || session.updated_at)}</span> : null}{session.is_pinned && !isRenaming && (
             <Star size={11} className="flex-shrink-0 text-gray-500 group-hover/row:hidden" />
           )}
           {session.is_favorite && !isRenaming && (
@@ -535,6 +569,7 @@ export default function Sidebar({
 
   return (
     <>
+      <MobileBar open={sidebarOpen} setOpen={setSidebarOpen} onNewChat={onNewChat} />
       <aside
         className={`group fixed left-0 top-0 h-full bg-black flex flex-col text-white select-none z-40 overflow-hidden ${
           collapsed ? 'w-0' : 'w-64 stoic-sbw'
@@ -711,7 +746,7 @@ export default function Sidebar({
         />
 
         <style>{`
-          .stoic-hist{scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;margin-right:-4px;padding-right:4px}.stoic-hist::-webkit-scrollbar{width:6px}.stoic-hist::-webkit-scrollbar-button{display:none;width:0;height:0}.stoic-hist::-webkit-scrollbar-track{background:transparent}.stoic-hist::-webkit-scrollbar-thumb{background:#333;border-radius:3px}.stoic-hist::-webkit-scrollbar-thumb:hover{background:#4a4a4a}
+          /* BESIDE-TOP */ aside:has([data-hp-title]), aside:has(.cm-menu){z-index:1000 !important} .stoic-hist{scrollbar-width:thin;scrollbar-color:#3a3a3a transparent;margin-right:-4px;padding-right:4px}.stoic-hist::-webkit-scrollbar{width:6px}.stoic-hist::-webkit-scrollbar-button{display:none;width:0;height:0}.stoic-hist::-webkit-scrollbar-track{background:transparent}.stoic-hist::-webkit-scrollbar-thumb{background:#333;border-radius:3px}.stoic-hist::-webkit-scrollbar-thumb:hover{background:#4a4a4a}
           .row-newchat:hover .icon-newchat {
             animation: penWrite 0.5s ease-in-out;
             transform-origin: 15% 85%;
@@ -864,3 +899,28 @@ export default function Sidebar({
 
 
 
+
+function stoicBeside(el, width) {
+  if (!el || el.__beside) return;
+  el.__beside = true;
+  const row = el.parentElement;
+  const set = (k, v) => { if (el.style.getPropertyValue(k) !== v || el.style.getPropertyPriority(k) !== 'important') el.style.setProperty(k, v, 'important'); };
+  const tick = () => {
+    if (!el.isConnected) return;
+    const r = row.getBoundingClientRect();
+    set('position', 'fixed');
+    set('width', width + 'px');
+    set('min-width', '0px');
+    set('max-width', width + 'px');
+    set('height', 'auto');
+    set('left', Math.round(r.right + 6) + 'px');
+    set('top', Math.round(Math.max(8, Math.min(r.top, window.innerHeight - el.offsetHeight - 8))) + 'px');
+    set('right', 'auto');
+    set('bottom', 'auto');
+    set('margin', '0px');
+    set('transform', 'none');
+    set('translate', 'none');
+    requestAnimationFrame(tick);
+  };
+  tick();
+}

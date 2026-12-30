@@ -175,7 +175,7 @@ function GenFrame({ img, onClick }) {
   }, [dotsOn])
 
   if (!done) { return <GeneratingImageCard secs={secs} /> }
-  if (done && revealed && !!url && !editing) { return <GenImageCard url={url} alt={img.title || 'Generated image'} onOpen={() => setEditing(true)} onRegenerate={window.__stoicRegenerate ? () => window.__stoicRegenerate(img) : undefined} /> }
+  if (done && revealed && !!url && !editing) { return <FitFrame><GenImageCard url={url} alt={img.title || 'Generated image'} onOpen={() => setEditing(true)} onRegenerate={window.__stoicRegenerate ? () => window.__stoicRegenerate(img) : undefined} /></FitFrame> }
   return (
     <div className="sg-item gen-item" onClick={() => { if (done && revealed && !!url) setEditing(true) }}>
       <div className={'gen-frame' + (building ? ' making' : '')}>
@@ -455,4 +455,22 @@ if (typeof document !== 'undefined' && (() => { const x = document.getElementByI
 @keyframes sgShim{from{background-position:120% 0}to{background-position:-120% 0}}
 `
   document.head.appendChild(st)
+}
+// lets the boxes around a generated image grow to its real height
+function FitFrame({ children }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const grow = () => {
+      const me = ref.current
+      if (!me) return
+      let n = me.parentElement
+      for (let i = 0; n && i < 3; i++, n = n.parentElement) {
+        if (n.offsetHeight < me.offsetHeight) Object.assign(n.style, { height: 'auto', maxHeight: 'none', aspectRatio: 'auto', gridAutoRows: 'auto', flexShrink: '0' })
+      }
+    }
+    grow()
+    const id = setInterval(grow, 500)
+    return () => clearInterval(id)
+  }, [])
+  return <div ref={ref} style={{ display: 'flow-root', gridColumn: '1 / -1', marginBottom: 16 }}>{children}</div>
 }

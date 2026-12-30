@@ -533,6 +533,11 @@ export default function VoiceOverlay({ onClose, onSend }) {
   const transcriptRef = useRef("");
   const audioRef = useRef(null);
   const captionTimerRef = useRef(null);
+  /* TALK-LOOP */
+  const [chat, setChat] = useState([]);
+  const turnRef = useRef(0), hearRef = useRef(null), micOn = useRef(false), echoUntil = useRef(0);
+  const setLast = (t) => setChat((c) => [...c.slice(0, -1), { me: false, text: t.replace(/\[\[[^\]]*\]\]|[*#`]/g, "") }]);
+  const recordRef = useRef(null); useEffect(() => () => { echoUntil.current = Date.now() + 1500; if (recordRef.current) recordRef.current(); }, [isSpeaking]);
 
   useEffect(() => {
     setAccent(getDailyAccent());
@@ -614,7 +619,7 @@ export default function VoiceOverlay({ onClose, onSend }) {
             if (window.__speakTok !== tok) { URL.revokeObjectURL(url); return; }
             nextP = i + 1 < chunks.length ? fetchChunk(chunks[i + 1]) : null;
             if (nextP) nextP.catch(() => {});
-            const audio = new Audio(url);
+            if (!aliveRef.current) return; const audio = new Audio(url);
             audioRef.current = audio;
             try { audio.playbackRate = window.__voiceSpeed || 1; } catch (e) {}
             await new Promise((resolve, reject) => {
@@ -659,7 +664,7 @@ export default function VoiceOverlay({ onClose, onSend }) {
     .replace(/\[\[(?:cite|img):[^\]]*\]\]/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/https?:\/\/\S+/g, "")
-    .replace(/[*`#]+/g, "")
+    .replace(/[*`#]+/g, "").replace(/[_|~<>]+/g, " ")
     .replace(/^\s*[-\u2022]\s+/gm, "");
   const fetchChunk = async (t2) => {
     const res = await fetch(`${API_BASE}/api/voice/speak`, {
@@ -685,7 +690,7 @@ export default function VoiceOverlay({ onClose, onSend }) {
         const it = q.shift(); ensure(it); ensure(q[0]);
         const url = await it.p;
         if (window.__speakTok !== tok) { URL.revokeObjectURL(url); return; }
-        const audio = new Audio(url);
+        if (!aliveRef.current) return; const audio = new Audio(url);
         audioRef.current = audio;
         try { audio.playbackRate = window.__voiceSpeed || 1; } catch (e) {}
         await new Promise((resolve, reject) => {
@@ -870,137 +875,122 @@ export default function VoiceOverlay({ onClose, onSend }) {
         }
       };
 
-      const startListening = () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      whisperListen();
-      return;
+      /* ONE-EAR */
+  const cutIn = () => {
+    turnRef.current += 1;
+    try { abortControllerRef.current && abortControllerRef.current.abort(); } catch (e) {}
+    stopSpeaking();
+    setIsThinking(false);
+  };
+  const live = useRef({});
+  const mem = useRef({}).current;
+  useEffect(() => { live.current = { busy: isSpeaking || isThinking, speaking: isSpeaking, send: handleSendVoice, cut: cutIn }; });
+
+  const record = () => {
+    const parts = [];
+    const mr = new MediaRecorder(mem.stream);
+    mr.ondataavailable = (ev) => parts.push(ev.data);
+    mr.start(200);
+    mem.mr = mr; mem.parts = parts; mem.since = Date.now();
+  };
+
+  const write = async (blob) => {
+    mem.jobs += 1;
+    try {
+      const fd = new FormData();
+      fd.append("audio", blob, "voice.webm");
+      fd.append("language", currentLangCode);
+      const r = await fetch(`${API_BASE}/api/transcribe`, { method: "POST", body: fd, signal: AbortSignal.timeout(8000) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "status " + r.status);
+      const t = String(j.text || "").trim();
+      if (t && !/^\W*(you|thank you|thanks|thanks for watching)\W*$/i.test(t)) mem.text = (mem.text + " " + t).trim();
+    } catch (e) { setTtsError("Transcription failed: " + e.message); }
+    mem.jobs -= 1;
+    if (!mem.jobs && !mem.talking && mem.text && micOn.current) {
+      const said = mem.text;
+      mem.text = "";
+      setTranscript(said);
+      live.current.send(said);
     }
+  };
 
-    if (isListening) {
-      stopListening();
-      return;
+  const tick = () => {
+    mem.an.getByteTimeDomainData(mem.data);
+    const level = Math.sqrt(mem.data.reduce((s, v) => s + (v - 128) * (v - 128), 0) / mem.data.length) / 128;
+    const need = live.current.speaking ? Math.max(0.07, mem.floor * 4) : Math.max(0.025, mem.floor * 3);
+    const now = Date.now();
+    if (level > need) { mem.loud += 1; mem.last = now; } else { mem.loud = 0; if (!mem.talking) mem.floor = mem.floor * 0.95 + level * 0.05; }
+    if (!mem.talking && mem.loud >= (live.current.speaking ? 6 : 3)) {
+      mem.talking = true; mem.began = now;
+      if (live.current.speaking) live.current.cut();
+      setTtsError(null); setTranscript("...");
+    } else if (mem.talking && now - mem.last > 1200) {
+      mem.talking = false;
+      const mr = mem.mr, parts = mem.parts, long = mem.last - mem.began > 250;
+      mr.onstop = () => { if (long) write(new Blob(parts, { type: mr.mimeType })); };
+      mr.stop();
+      record();
+    } else if (!mem.talking && !mem.loud && now - mem.since > 4000) {
+      mem.mr.stop();
+      record();
     }
+  };
 
-    setTranscript("");
-    transcriptRef.current = "";
-    setResponse("");
-    setSpokenCaption("");
-    setSources([]);
-    setTtsError(null);
-    playTone(880);
+  const closeMic = () => {
+    clearInterval(mem.timer);
+    try { if (mem.mr && mem.mr.state !== "inactive") { mem.mr.onstop = null; mem.mr.stop(); } } catch (e) {}
+    if (mem.stream) mem.stream.getTracks().forEach((t) => t.stop());
+    if (mem.ac) mem.ac.close().catch(() => {});
+    mem.stream = null; mem.ac = null;
+  };
+  useEffect(() => () => { micOn.current = false; closeMic(); }, []);
 
-    const recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.lang = currentLangCode;
-    recognition.maxAlternatives = 1;
-
-    recognition.onstart = () => {
+  const startListening = async () => {
+    if (micOn.current) return;
+    micOn.current = true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (!micOn.current || !aliveRef.current) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const an = ac.createAnalyser();
+      an.fftSize = 512;
+      ac.createMediaStreamSource(stream).connect(an);
+      Object.assign(mem, { stream, ac, an, data: new Uint8Array(an.fftSize), floor: 0.008, loud: 0, talking: false, last: 0, jobs: 0, text: "" });
+      record();
+      mem.timer = setInterval(tick, 50);
       setIsListening(true);
-    };
-
-    recognition.onresult = (event) => {
-      let final = "";
-      let interim = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const t = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          final += t;
-        } else {
-          interim += t;
-        }
-      }
-      const value = final || interim;
-      setTranscript(value);
-      transcriptRef.current = value;
-    };
-
-    recognition.onerror = (event) => {
-      console.warn("Voice recognition error:", event.error);
-          if (event.error !== "not-allowed" && event.error !== "aborted" && event.error !== "no-speech") { recognition.onend = null; setIsListening(false); whisperListen(); return; }
-          if (event.error === "no-speech") setTtsError("Didn't hear anything. Tap the mic and try again.");
-      if (event.error === "not-allowed") {
-        alert("Microphone access blocked. Please allow mic permission.");
-      }
-      setIsListening(false);
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-      if (transcriptRef.current.trim()) {
-        handleSendVoice(transcriptRef.current);
-      }
-    };
-
-    recognitionRef.current = recognition;
-        let _started = false; const _origStart = recognition.onstart;
-        recognition.onstart = () => { _started = true; if (_origStart) _origStart(); };
-        setTimeout(() => { if (!_started && aliveRef.current && !whisperRef.current && recognitionRef.current === recognition) { recognition.onend = null; recognition.onerror = null; try { recognition.abort(); } catch (e) {} whisperListen(); } }, 2500);
-    recognition.start();
+      playTone(880);
+    } catch (e) { micOn.current = false; setTtsError("Microphone blocked."); }
   };
 
   const stopListening = () => {
-        if (whisperRef.current) { whisperRef.current.stop(); return; }
-    recognitionRef.current?.stop();
+    micOn.current = false;
+    closeMic();
     setIsListening(false);
     playTone(440);
   };
 
   const handleSendVoice = async (text) => {
+    /* ONE-ANSWER */
     if (!text.trim()) return;
+    byeRef.current = /\b(bye|goodbye|good night|see you)\b/i.test(text) && text.length < 40;
     stopSpeaking();
+    const turn = ++turnRef.current;
     setIsThinking(true);
-    setSources([]);
-    setResponse("");
-    playTone(660, 80); if (onSend) { try { onSend(text, { mode: "balanced", force: true }); } catch (e) {} }
-
-    try {
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
-
-      const res = await fetch(`${API_BASE}/api/chat/stream`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: text,
-          sessionId: "voice", voicePersona: persona,
-        }),
-        signal: controller.signal,
-      });
-
-      if (!res.ok || !res.body) throw new Error("Failed to reach backend"); const sp = startStreamSpeak();
-
-      let fullText = "";
-
-      await consumeSSE(res, (data) => {
-        if (data.event === "sources" && data.sources) {
-          setSources(data.sources);
-        }
-        if (data.event === "token" && data.text) {
-          fullText += data.text; sp.feed(data.text);
-          setResponse(fullText);
-        }
-        if (data.event === "done") {
-          const cleanText = fullText
-            .replace(/\[\[cite:[^\]]+\]\]/g, "")
-            .replace(/\[\[img:[^\]]+\]\]/g, "")
-            .replace(/\*\*/g, "")
-            .replace(/#{1,6}\s/g, "")
-            .trim();
-          setResponse(cleanText); window.__voiceExchanged = true;
-          sp.end();
-        }
-      });
-
-      
-    } catch (error) {
-      setIsThinking(false);
-      if (error.name !== "AbortError") {
-        console.error(error);
-        setResponse("⚠️ Something went wrong. Please try again.");
-      }
-    }
+    setTtsError(null);
+    const giveUp = setTimeout(() => { if (turnRef.current === turn) { setIsThinking(false); setTtsError("No reply came back. Say it again."); } }, 25000);
+    window.__voiceReply = (reply) => {
+      clearTimeout(giveUp);
+      if (turnRef.current !== turn || !aliveRef.current) return;
+      const clean = reply.replace(/```[\s\S]*?```|\[\[[^\]]*\]\]|\u3010[^\u3011]*\u3011|https?:\/\/\S+/g, "").replace(/[*#`_|~<>]+/g, " ").trim();
+      if (!clean) { setIsThinking(false); return; }
+      setResponse(clean);
+      window.__voiceExchanged = true;
+      speak(clean.length > 500 ? clean.slice(0, clean.lastIndexOf(".", 500) + 1 || 500) : clean);
+    };
+    playTone(660, 80);
+    if (onSend) { try { onSend(text, { mode: "balanced", force: true }); } catch (e) { setTtsError(e.message); } }
   };
 
   useEffect(() => {
@@ -1011,7 +1001,7 @@ export default function VoiceOverlay({ onClose, onSend }) {
     };
   }, []);
 
-  const orbState = isListening ? "listening" : isThinking ? "thinking" : isSpeaking ? "speaking" : "idle";
+  const orbState = isSpeaking ? "speaking" : isThinking ? "thinking" : isListening ? "listening" : "idle";
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [speed, setSpeed] = useState(typeof window !== "undefined" && window.__voiceSpeed ? window.__voiceSpeed : 1);
@@ -1047,6 +1037,9 @@ export default function VoiceOverlay({ onClose, onSend }) {
   startRef.current = () => { if (aliveRef.current) startListening(); };
 
   const exitVoice = () => {
+    /* HARD-STOP */ aliveRef.current = false;
+    turnRef.current += 1;
+    window.speechSynthesis && window.speechSynthesis.cancel();
         try { if (window.__voiceExchanged) showCallFeedback(); window.__voiceExchanged = false; } catch (e) {}
         try { whisperRef.current && whisperRef.current.cancel(); } catch (e) {}
     stopSpeaking();
@@ -1057,13 +1050,27 @@ export default function VoiceOverlay({ onClose, onSend }) {
     onClose && onClose();
   };
 
+  const byeRef = useRef(false);
+  const byeHeard = useRef(false);
+  useEffect(() => { window.__voiceOpen = true; return () => { window.__voiceOpen = false; }; }, []);
+  useEffect(() => {
+    if (!byeRef.current) return undefined;
+    if (isSpeaking) { byeHeard.current = true; return undefined; }
+    const t = setTimeout(exitVoice, byeHeard.current ? 1200 : 12000);
+    return () => clearTimeout(t);
+  }, [isSpeaking, isThinking]);
+
+  const spokeRef = useRef(false);
+  useEffect(() => {
+    if (isSpeaking) { spokeRef.current = true; return undefined; }
+    if (!spokeRef.current || isThinking || isListening || (typeof byeRef !== 'undefined' && byeRef.current)) return undefined;
+    const t = setTimeout(() => { spokeRef.current = false; try { startRef.current && startRef.current(); } catch (e) {} }, 900);
+    return () => clearTimeout(t);
+  }, [isSpeaking, isThinking, isListening]);
+
   const onMic = () => {
-    if (isSpeaking) stopSpeaking();
-    if (isThinking) {
-      try { abortControllerRef.current && abortControllerRef.current.abort(); } catch (e) {}
-      setIsThinking(false);
-    }
-    startListening();
+    if (isSpeaking || isThinking) { cutIn(); return; }
+    if (micOn.current) stopListening(); else startListening();
   };
 
   useEffect(() => {
@@ -1130,6 +1137,13 @@ export default function VoiceOverlay({ onClose, onSend }) {
 
   return createPortal(
     <div style={{ position: "fixed", left: L, width: W, bottom: DOCK, zIndex: 9000, transform: docked ? "translateY(0)" : "translateY(-" + lift + "px)", transition: "transform .55s cubic-bezier(.22,1,.36,1)" }} onClick={(e) => e.stopPropagation()}>
+      {false ? (
+        <div style={{ display: "flex", flexDirection: "column-reverse", maxHeight: "50vh", overflowY: "auto", background: BG, color: TXT, borderRadius: 18, border: "1px solid " + LINE, padding: 14, marginBottom: 8 }}>
+          {[...chat].reverse().map((m, i) => (
+            <div key={chat.length - i} style={{ alignSelf: m.me ? "flex-end" : "flex-start", maxWidth: "85%", margin: "5px 0", padding: m.me ? "8px 14px" : "4px 2px", borderRadius: 16, background: m.me ? PILL : "transparent", fontSize: 15, lineHeight: 1.55 }}>{m.text}</div>
+          ))}
+        </div>
+      ) : null}
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 8px 8px", minHeight: 46 }}>
         <div style={{ position: "relative", width: 46, height: 46, flexShrink: 0 }}><div style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", pointerEvents: "none" }}><VoiceOrb state={orbState} size={110} color={DOT} /></div></div>
         <div style={{ minWidth: 0 }}>

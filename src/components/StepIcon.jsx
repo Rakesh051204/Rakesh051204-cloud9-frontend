@@ -104,7 +104,7 @@ const RULES = [
   ['briefcase', 'Jobs', /\b(jobs?|hiring|careers?|resume|cv|salary|vacanc(y|ies)|internships?|interviews?|linkedin|freshers?|recruit\w*|openings?)\b/i],
   ['user', 'People', /\b(who is|who was|ceo|cto|founders?|co-?founders?|biography|wife|husband|born|age of|net worth|politician|president|minister)\b/i],
   ['news', 'News', /\b(news|headlines?|breaking|latest|election|politics|today|update|announced|report)\b/i],
-  ['cart', 'Shopping', /\b(price|buy|best|reviews?|amazon|flipkart|deals?|products?|compare|vs|cheap|discount)\b/i],
+  ['cart', 'Shopping', /\b(price|buy|amazon|flipkart|deals?|cheap|discount)\b/i],
   ['plane', 'Travel', /\b(travel|hotels?|trips?|visa|tourism|tourist|visit|route|switzerland|paris|london|tokyo|dubai)\b/i],
   ['food', 'Food', /\b(recipes?|food|restaurants?|cook\w*|diet|meals?|calories|breakfast|lunch|dinner|snacks?|dessert|pizza|burger|biryani)\b/i],
   ['health', 'Health', /\b(health|medicine|disease|symptoms?|doctors?|cancer|hospital|therapy|vaccine|medical)\b/i],

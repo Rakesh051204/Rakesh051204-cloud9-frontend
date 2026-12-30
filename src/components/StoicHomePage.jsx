@@ -1,3 +1,4 @@
+import ManusHome from './ManusHome';
 import React, { useMemo, useState } from "react";
 import {
   Plus,
@@ -235,8 +236,9 @@ export default function StoicHomePage({ userName = "Rakesh" }) {
           </div>
 
           <p className="stoic-disclaimer">
-            Stoic is AI and can make mistakes. Please double-check important information.
+            Stoic is AI and can make mistakes · Powered by Awry. Please double-check important information.
           </p>
+          <ManusHome />
         </div>
       </main>
     </div>

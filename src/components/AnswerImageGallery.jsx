@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 
 // void-and-clay tokens
 const C = {
@@ -66,7 +66,7 @@ function GalleryImage({ img, index, onImageClick, style }) {
   const [status, setStatus] = useState('loading'); // loading | loaded | error
 
   if (!img || !img.src) {
-    return <div style={{ ...style, background: C.surface }} />;
+    return <div style={{ /* stoic-fill */ position: 'relative', minHeight: 0, minWidth: 0, ...style, background: C.surface }} />;
   }
 
   return (
@@ -103,10 +103,7 @@ function GalleryImage({ img, index, onImageClick, style }) {
         onLoad={() => setStatus('loaded')}
         onError={() => setStatus('error')}
         style={{
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          display: status === 'loaded' ? 'block' : 'none',
+          position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: status === 'loaded' ? 'block' : 'none',
         }}
       />
     </div>

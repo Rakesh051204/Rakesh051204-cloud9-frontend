@@ -7,6 +7,15 @@ import { createPortal } from 'react-dom';
 import { getFaviconUrl } from '../utils/favicon';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { Copy, ThumbsUp, ThumbsDown, Share2, RotateCcw, Volume2, Square, BookOpen, Check, X, GitBranch, FileDown, FileText, Flag, MoreHorizontal } from 'lucide-react';
+const __stToast = (msg) => { try { const d = document.createElement('div'); d.textContent = msg; d.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#202124;color:#fff;padding:9px 18px;border-radius:999px;font-size:13px;z-index:99999;opacity:0;transition:opacity .2s'; document.body.appendChild(d); requestAnimationFrame(() => { d.style.opacity = '1'; }); setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 250); }, 1600); } catch (e) {} };
+const __stShare = async (text) => {
+  const body = String(text || '').trim();
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Stoic', text: body.slice(0, 2000) }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(body); __stToast('Answer copied'); }
+  catch (e) { try { const ta = document.createElement('textarea'); ta.value = body; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); __stToast('Answer copied'); } catch (e2) { __stToast('Could not share'); } }
+};
 
 function pickFemaleVoice() {
   const voices = window.speechSynthesis.getVoices();
@@ -474,11 +483,11 @@ export default function AnswerActions({
         <ThumbsDown size={16} />
       </button>
 
-      <button onClick={onShare} className={iconBtn} title="Share">
+      <button onClick={() => __stShare(answerText)} className={iconBtn} title="Share">
         <Share2 size={16} />
       </button>
 
-      <button onClick={() => window.dispatchEvent(new CustomEvent('stoic:branch', { detail: { text: answerText } }))} className={iconBtn} title="Branch in new chat"><GitBranch size={16} /></button>
+      {/* branch-icon-removed */}
       <button onClick={onRegenerate} className={iconBtn} title="Regenerate">
         <RotateCcw size={16} />
       </button>

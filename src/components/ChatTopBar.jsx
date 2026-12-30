@@ -499,14 +499,14 @@ export default function ChatTopBar({
           <button className="icon-btn" title="Dismiss" aria-label="Dismiss" style={{ order: 99, width: 20, height: 20, marginLeft: 2 }} onClick={(e) => { const p = e.currentTarget.closest('.plan-pill'); if (p) p.style.display = 'none'; }}>&times;</button>
           <span className="plan-label">{planLabel}</span>
           <span className="pill-dot">&middot;</span>
-          <button className="upgrade-link" onClick={onUpgrade}>
+          <button ref={stoicBlueText} className="upgrade-link" onClick={onUpgrade}>
             Upgrade
           </button>
         </div>
       </div>
 
       {title && (<button className="icon-btn" title="Share" aria-label="Share" onClick={onShare} style={{ position: 'absolute', right: 56, top: '50%', transform: 'translateY(-50%)', width: 'auto', height: 32, padding: '0 12px', gap: 6, fontSize: 13, border: '1px solid rgba(255,255,255,0.14)' }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V4" /><path d="M8 8l4-4 4 4" /><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>Share</button>)}
-      {title && (<button className="icon-btn" title="Toggle side panel" aria-label="Toggle side panel" style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)' }} onClick={() => window.dispatchEvent(new CustomEvent('stoic:toggle-right'))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></svg></button>)}
+      {title && (<button className="icon-btn" title="Toggle side panel" aria-label="Toggle side panel" style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)' }} onClick={() => window.dispatchEvent(new CustomEvent('stoic:toggle-canvas'))}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></svg></button>)}
       <div className="top-bar-right" style={title ? { display: "none" } : undefined}>
         <button className="text-btn" onClick={onShare} aria-label="Share" title="Share" style={{ width: 'auto', padding: '0 12px', gap: 6, fontSize: 13 }}><ShareIcon />Share
         </button>
@@ -664,4 +664,15 @@ export default function ChatTopBar({
       `}</style>
     </div>
   );
+}
+function stoicBlueText(el) {
+  if (!el) return;
+  let flip = '';
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const x = getComputedStyle(p).filter;
+    if (x && x.includes('invert')) { flip = x; break; }
+  }
+  el.style.setProperty('filter', flip || 'none', 'important');
+  el.style.setProperty('color', '#2F66C8', 'important');
+  el.style.setProperty('text-decoration-color', '#2F66C8', 'important');
 }

@@ -1,3 +1,5 @@
+import ReadAloud from './ReadAloud';
+import WikiFallback from './WikiFallback';
 import { useEffect, useRef, useState } from 'react';
 import { getFaviconUrl } from '../utils/favicon';
 import {
@@ -166,7 +168,7 @@ function SourceDetail({ source, images, onBack, onClose, wide, onToggleWide }) {
         <button onClick={onBack} title="Back to sources" className={iconBtn}><ArrowLeft size={16} /></button>
         <SiteLogo source={source} domain={domain} />
         <div className="flex-1 min-w-0 text-[14px] font-medium text-white truncate">{title}</div>
-        <button onClick={onToggleWide} title={wide ? 'Make narrower' : 'Expand'} className={iconBtn}>{wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button>
+        <ReadAloud />
         <button onClick={onClose} title="Close" className={iconBtn}><X size={16} /></button>
       </div>
       <div className="flex items-center gap-2 mb-2 px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/[0.08]">
@@ -215,7 +217,7 @@ function EntityHero({ images, onBack, onClose }) {
   const prev = () => setI((v) => (v === 0 ? list.length - 1 : v - 1));
   const next = () => setI((v) => (v === list.length - 1 ? 0 : v + 1));
   return (
-    <div className="relative -mx-4 -mt-4 mb-4 h-56 bg-white/[0.04] overflow-hidden">
+    <div className="stHero relative -mx-4 -mt-4 mb-4 h-72 bg-white/[0.04] overflow-hidden">
       {cur && <SafeImg key={cur.src} src={cur.src} alt={cur.alt || ''} className="w-full h-full object-cover" />}
       <button onClick={onBack} className="absolute top-3 left-3 p-1.5 rounded-full bg-black/55 hover:bg-black/75 text-white transition-colors">
         <ArrowLeft size={16} />
@@ -386,7 +388,8 @@ function EntityDetail({ name, sources, images, onBack, onClose, onAskMore, wide,
       .then((r) => r.json())
       .then((d) => { if (!dead) { setInfo(d); setLoading(false); } })
       .catch(() => { if (!dead) setLoading(false); });
-    return () => { dead = true; };
+    const _to = setTimeout(() => { if (!dead) setLoading(false); }, 15000);
+    return () => { dead = true; clearTimeout(_to); };
   }, [name, nonce]);
 
   useEffect(() => {
@@ -396,7 +399,7 @@ function EntityDetail({ name, sources, images, onBack, onClose, onAskMore, wide,
     return () => { try { window.speechSynthesis.cancel(); } catch (e) {} };
   }, [name]);
 
-  const hasInfo = info && info.summary;
+  const hasInfo = info && info.summary && !/Target URL returned error|automated queries|403: Forbidden|unusual traffic|Access Denied|enable JavaScript/i.test(String(info.summary));
   const allSources = (info && info.sources) || [];
   const heroImages = info && info.images && info.images.length
     ? info.images.map((src) => ({ src }))
@@ -509,7 +512,7 @@ function EntityDetail({ name, sources, images, onBack, onClose, onAskMore, wide,
             </div>
           ))}
           {allSources.length > 0 && (
-            <div ref={srcRef} className="mt-6">
+            <div ref={srcRef} className="mt-6" style={{ display: 'none' }}>
               <h4 className="text-[12px] uppercase tracking-wide text-gray-500 mb-2">Sources</h4>
               <div className="space-y-2">
                 {allSources.map((s, i) => (
@@ -545,7 +548,7 @@ function EntityDetail({ name, sources, images, onBack, onClose, onAskMore, wide,
             </a>
           </>
         ) : (
-          <p className="text-[13.5px] text-gray-400 leading-relaxed">No details on {name} yet.</p>
+          <WikiFallback name={name} />
         )
       )}
 
@@ -760,7 +763,7 @@ export default function SourcesPanel({
   return (
     <div
       data-stoic-sources={open ? 'open' : 'closed'} className={`h-full flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out ${''}${
-        open ? (wide ? 'w-[70vw] max-w-[90vw]' : 'w-[50vw] max-w-[90vw]') : 'w-0'
+        open ? (wide ? 'stCanvasW stCW-wide w-[70vw] max-w-[90vw]' : 'stCanvasW w-[50vw] max-w-[90vw]') : 'w-0'
       }`}
     >
       <div style={{ width: '100%' }} className="h-full flex flex-col border-l border-white/[0.1] bg-[#141414] overflow-hidden">

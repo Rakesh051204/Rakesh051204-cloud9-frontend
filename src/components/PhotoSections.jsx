@@ -52,6 +52,25 @@ const CSS = `
 @media (max-width:520px){.ps-fig:first-child:nth-last-child(n+3){grid-row:span 1}.ps-fig:first-child:nth-last-child(n+3) .ps-ph{aspect-ratio:16/10}}
 `
 
+const FILL = `
+.ps-ph{position:relative !important;overflow:hidden !important}
+.ps-ph img{position:absolute !important;inset:0 !important;width:100% !important;height:100% !important;max-width:none !important;max-height:none !important;object-fit:cover !important;display:block !important}
+.ps-fig:first-child:nth-last-child(n+3){align-items:stretch}
+.ps-fig:first-child:nth-last-child(n+3) .ps-ph{height:auto !important;align-self:stretch}
+.ps-fig:nth-child(n+2):nth-child(-n+3) .ps-ph{aspect-ratio:4/3}
+.ps-hov{border-radius:0 0 24px 24px}
+`
+const _fillRef = (el) => {
+  if (!el) return;
+  const p = (k, v) => el.style.setProperty(k, v, 'important');
+  p('position', 'absolute'); p('inset', '0'); p('width', '100%'); p('height', '100%');
+  p('max-width', 'none'); p('max-height', 'none'); p('object-fit', 'cover'); p('display', 'block');
+};
+const FILL2 = `
+.ps-wrap .ps-fig a.ps-ph{position:relative !important;overflow:hidden !important}
+.ps-wrap .ps-fig:first-child:nth-last-child(n+3) a.ps-ph{height:auto !important;align-self:stretch !important}
+.ps-wrap .ps-fig:not(:first-child:nth-last-child(n+3)) a.ps-ph{aspect-ratio:4/3 !important}
+`
 function Tile({ im, n }) {
   const [stage, setStage] = useState(0)
   const [ok, setOk] = useState(false)
@@ -68,7 +87,7 @@ function Tile({ im, n }) {
           key={stage}
           src={src}
           alt={im.caption || ''}
-          style={{ objectPosition: pos }}
+          style={{ objectPosition: pos }} ref={_fillRef}
           referrerPolicy="no-referrer"
           loading="eager"
           onLoad={(e) => { if (e.target.naturalWidth < 220 || e.target.naturalHeight < 140) setStage((s) => s + 1); else { setPos(e.target.naturalHeight > e.target.naturalWidth * 1.05 ? '50% 6%' : '50% 20%'); setOk(true) } }}
@@ -89,7 +108,7 @@ function __PhotoSectionsInner({ code }) {
   let n = 0
   return (
     <div className="ps-wrap">
-      <style>{CSS}</style>
+      <style>{CSS + FILL + FILL2}</style>
       {d.sections.map((s, i) => (
         <div key={i}>
           <div className="ps-h">{s.heading}</div>

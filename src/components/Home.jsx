@@ -1,7 +1,8 @@
+import SideCanvas from './SideCanvas';
 import ThinkingGate from './ThinkingGate.jsx'
 import { buildFileSteps, fileStepsSeconds } from '../lib/fileSteps';
 import { conversationsApi } from '../api/conversations';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import Layout from '../components/Layout';
 import MessageBubble from '../components/MessageBubble';
 import SearchBox from '../components/SearchBox';
@@ -75,6 +76,8 @@ export default function Home() {
   const [codeAnalysisEnabled, setCodeAnalysisEnabled] = useState(false);
 
   const [panelOpen, setPanelOpen] = useState(false);
+  /* stoic-one-canvas */ useEffect(() => { if (panelOpen) { window.__stoicSwapUntil = Date.now() + 500; window.dispatchEvent(new CustomEvent('stoic:close-file')); } }, [panelOpen]);
+  useEffect(() => { const h = () => { window.__stoicSwapUntil = Date.now() + 500; setPanelOpen(false); }; window.addEventListener('stoic:close-panel', h); return () => window.removeEventListener('stoic:close-panel', h); }, []);
   const [panelTab, setPanelTab] = useState('sources');
   const [panelSources, setPanelSources] = useState([]);
   const [panelImages, setPanelImages] = useState([]);
@@ -129,29 +132,29 @@ export default function Home() {
     const el = messageRefs.current[id];
     if (!el) return;
     const c = scrollContainerRef.current;
-    if (!c) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (!c) { el.scrollIntoView({ behavior: 'instant', block: 'start' }); return; }
     const bar = document.querySelector('.chat-top-bar');
     const cTop = c.getBoundingClientRect().top;
     const gap = Math.max(0, (bar ? bar.getBoundingClientRect().bottom : cTop) - cTop) + 18;
     const top = el.getBoundingClientRect().top - cTop + c.scrollTop - gap;
-    c.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    c.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
   };
 
   const openSourcesPanel = (sources, images) => {
     setPanelMode('manual');
-    setPanelSources(sources || []); setPanelImages(images || []); setPanelTab('sources'); setFocusedItem(null); setPanelOpen(true);
+    setPanelMode('static'); /* stoic-pin-sources */ setPanelSources(sources || []); setPanelImages(images || []); setPanelTab('sources'); setFocusedItem(null); setPanelOpen(true);
   };
   const openImagesPanel = (sources, images) => {
     setPanelMode('manual');
-    setPanelSources(sources || []); setPanelImages(images || []); setPanelTab('images'); setFocusedItem(null); setPanelOpen(true);
+    setPanelMode('static'); /* stoic-pin-sources */ setPanelSources(sources || []); setPanelImages(images || []); setPanelTab('images'); setFocusedItem(null); setPanelOpen(true);
   };
   const openSourceDetail = (source, sources, images) => {
     setPanelMode('manual');
-    setPanelSources(sources || []); setPanelImages(images || []); setFocusedItem({ type: 'source', data: source }); setPanelOpen(true);
+    setPanelMode('static'); /* stoic-pin-sources */ setPanelSources(sources || []); setPanelImages(images || []); setFocusedItem({ type: 'source', data: source }); setPanelOpen(true);
   };
   const openEntityDetail = (name, sources, images) => {
     setPanelMode('manual');
-    setPanelSources(sources || []); setPanelImages(images || []); setFocusedItem({ type: 'entity', data: { name } }); setPanelOpen(true);
+    setPanelMode('static'); /* stoic-pin-sources */ setPanelSources(sources || []); setPanelImages(images || []); setFocusedItem({ type: 'entity', data: { name } }); setPanelOpen(true);
   };
   const closePanel = () => setPanelOpen(false);
   const handlePanelBack = () => setFocusedItem(null);
@@ -159,7 +162,45 @@ export default function Home() {
   const handleAskMore = (name) => { setPanelOpen(false); sendMessage(`Tell me more about ${name}`); };
 
   const autoStickRef = useRef(true);
+  const streamedAtRef = useRef(0);
   const lastMessageAddedAtRef = useRef(0);
+  const openStillRef = useRef(false);
+  const openedAtRef = useRef(0);
+  const stopStillRef = useRef(null);
+  const shownIdRef = useRef(null);
+  const holdingRef = useRef(false);
+  useLayoutEffect(() => {
+    const c = scrollContainerRef.current;
+    const opening = openStillRef.current;
+    openStillRef.current = false;
+    shownIdRef.current = opening || currentSessionId;
+    if (!c) return;
+    const spots = (window.__stoicAt = window.__stoicAt || {});
+    c.onscroll = () => { if (!holdingRef.current) spots[shownIdRef.current] = c.scrollTop; };
+    if (!opening) return;
+    stopStillRef.current?.();
+    openedAtRef.current = Date.now();
+    holdingRef.current = true;
+    autoStickRef.current = false;
+    c.style.scrollBehavior = 'auto';
+    const at = spots[opening];
+    let raf = 0;
+    const place = () => {
+      if (at != null) { c.scrollTop = at; return; }
+      const users = c.querySelectorAll('[data-role="user"]');
+      const el = users[users.length - 1];
+      if (el) c.scrollTop += el.getBoundingClientRect().top - c.getBoundingClientRect().top - 70;
+    };
+    const names = ['wheel', 'touchstart', 'mousedown', 'keydown'];
+    const stop = () => { holdingRef.current = false; cancelAnimationFrame(raf); names.forEach((n) => window.removeEventListener(n, stop)); };
+    names.forEach((n) => window.addEventListener(n, stop, { passive: true }));
+    const tick = () => {
+      place();
+      if (Date.now() - openedAtRef.current < 10000) raf = requestAnimationFrame(tick); else stop();
+    };
+    tick();
+    stopStillRef.current = stop;
+  }, [messages]);
 
   useEffect(() => {
     const storedSessions = localStorage.getItem('stoic_sessions');
@@ -196,10 +237,11 @@ export default function Home() {
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
+    if (Date.now() - openedAtRef.current < 500) return;
     const userMsgEls = container.querySelectorAll('[data-role="user"]');
     const lastUserMsgEl = userMsgEls[userMsgEls.length - 1];
-    if (lastUserMsgEl) lastUserMsgEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (lastUserMsgEl) lastUserMsgEl.scrollIntoView({ behavior: 'instant', block: 'start' });
+    else messagesEndRef.current?.scrollIntoView({ behavior: 'instant' });
     lastMessageAddedAtRef.current = Date.now();
     autoStickRef.current = true;
   }, [messages.length]);
@@ -238,7 +280,7 @@ export default function Home() {
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const el = scrollContainerRef.current;
-      if (!el || !autoStickRef.current) return;
+      if (!el || !autoStickRef.current || Date.now() - streamedAtRef.current > 1500) return;
       if (Date.now() - lastMessageAddedAtRef.current < 700) return;
       const gap = el.scrollHeight - el.clientHeight - el.scrollTop;
       if (gap > 1) el.scrollTop = el.scrollTop + Math.max(1, gap * 0.2);
@@ -252,7 +294,8 @@ export default function Home() {
     };
   }, []);
 
-  const scrollToBottom = () => { autoStickRef.current = true; messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); };
+  if (messages && messages.length && messages[messages.length - 1].streaming) streamedAtRef.current = Date.now();
+  const scrollToBottom = () => { autoStickRef.current = true; messagesEndRef.current?.scrollIntoView({ behavior: 'instant' }); };
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -360,6 +403,14 @@ export default function Home() {
 
   // --- sendMessage: adds a NEW user turn + assistant response ---------
   const sendMessage = async (text, options = {}) => {
+    /* TIDY-TEXT */
+    if (text && text.length <= 300 && !/[\n`{}<>=]|https?:|www\.|@|password|api.?key|token/i.test(text)) {
+      try {
+        const r = await fetch(`${API_BASE}/api/tidy`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(2500) });
+        const j = await r.json();
+        if (j.text) text = j.text;
+      } catch (_e) {}
+    }
     const { webSearchOn, model, mode, attachments, attachmentsMeta = [] } = options;
 
     if ((!text || !text.trim()) && attachmentsMeta.length === 0) return;
@@ -457,13 +508,10 @@ export default function Home() {
   const handleOpenVoice = () => setVoiceOpen(true);
   const newChat = () => { setMessages([]); setCurrentSessionId(makeSessionId()); setPanelOpen(false); setArtifactOpen(false); };
   const handleSessionClick = async (id) => {
+
     console.log('[DEBUG] handleSessionClick called with', id);
-    setCurrentSessionId(id);
-    setMessages([]);
-    try {
-      const { messages: saved } = await conversationsApi.messages(id);
-      console.log('[DEBUG] loaded messages:', saved ? saved.length : saved);
-      setMessages(saved || []);
+    setCurrentSessionId(id); try { const { messages: saved } = await conversationsApi.messages(id);
+      openStillRef.current = id; setMessages(saved || []);
     } catch (err) { console.error('load chat failed', err); }
   };
   const handleTaskClick = (taskText) => sendMessage(taskText);
@@ -514,7 +562,7 @@ export default function Home() {
             <div className="flex-1 overflow-y-auto px-4">
               <div className="min-h-full flex flex-col items-center justify-center py-8">
                 <div className="max-w-3xl w-full text-center">
-                  <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2">
+                  <h1 className="stoic-quote-h">
                     {getDailyQuote()}
                   </h1>
                   <p className="text-sm mb-6" style={{ color: 'rgba(242,242,240,0.5)' }}>
@@ -560,7 +608,7 @@ export default function Home() {
               onDelete={handleDeleteChat}
             />
             <div className="flex-1 relative overflow-hidden">
-              <div ref={scrollContainerRef} className="h-full overflow-y-auto overflow-x-hidden px-4 py-6 scroll-smooth">
+              <div ref={scrollContainerRef} className="h-full overflow-y-auto overflow-x-hidden px-4 py-6">
                 <div className="max-w-3xl mx-auto w-full space-y-4">
                   {messages.map((msg, idx) => (
                     <div
@@ -623,7 +671,8 @@ export default function Home() {
             scenes={computerScenes}
           />
 
-          <SourcesPanel
+          <SideCanvas />
+<SourcesPanel
             open={panelOpen} onClose={closePanel}
             sources={panelSourcesToShow} images={panelImagesToShow}
             steps={panelStepsToShow} streaming={panelStreamingToShow}

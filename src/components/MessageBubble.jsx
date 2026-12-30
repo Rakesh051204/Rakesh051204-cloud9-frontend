@@ -133,6 +133,7 @@ export default function MessageBubble({
             images={normalizedImages}
             videos={message.videos ?? []}
             clocks={message.clocks ?? []}
+            stock={message.stock ?? null}
             report={message.report ?? null}
             timestamp={message.timestamp}
             steps={Object.assign([...(message.steps ?? [])], { fileSteps: message.fileSteps, fileSeconds: message.fileSeconds })}

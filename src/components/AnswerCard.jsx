@@ -1,13 +1,18 @@
+import SiteCards from './SiteCards';
+import StockCard from './StockCard.jsx';
+import './answerStyle.css';
 import { openMenu } from './GeminiMenu'
 import { tableItems } from './exportTools'
 import ImageGridSwitch from './ImageGridSwitch'
-import { useState as __useState, useEffect as __useEffect } from 'react';
+import { useState as __useState, useEffect as __useEffect, useRef as __useRef } from 'react';
 import './answer-polish.css'
 const __seenAnswers = new Set();
-function useSmoothText(text) {
+function useSmoothText(text, live) {
   const full = typeof text === 'string' ? text : '';
-  const [n, setN] = __useState(() => (__seenAnswers.has(full) || (typeof performance !== 'undefined' && performance.now() < 4000)) ? full.length : 0);
-  const done = n >= full.length;
+  const seen = __useRef(null);
+  if (live) seen.current = full;
+  const [n, setN] = __useState(0);
+  const done = seen.current === null || !full.startsWith(seen.current) || n >= full.length;
   __useEffect(() => {
     if (done) { if (full) __seenAnswers.add(full); return; }
     let raf;
@@ -51,6 +56,7 @@ import { useState, useEffect, createElement } from 'react';
 import ImageLightbox from './ImageLightbox';
 import ChartCard from './ChartCard.jsx';
 import ImageGrid from './ImageGrid';
+import BookCards from './BookCards';
 import TopicGallery from './TopicGallery';
 import SourceGallery from './SourceGallery';
 import InlineCitation from './InlineCitation';
@@ -123,6 +129,15 @@ function normalizeMathLayout(text) {
 }
 
 function tidyAnswer(text) {
+  /* stoic-autofence */
+  if (typeof text === 'string' && !text.includes('```')) {
+    const tags = (text.match(/<\/?(html|head|body|style|div|span|nav|section|svg|a|ul|li|p|button|h[1-6])\b[^>]*>/gi) || []).length;
+    const rules = (text.match(/\{[^{}]*:[^{}]*;[^{}]*\}/g) || []).length;
+    if (tags >= 8 || rules >= 6) {
+      const at = Math.max(0, text.search(/<!doctype|<[a-z][^<>\n]*>|[^\n]*\{[^{}\n]*:[^{}\n]*;/i));
+      text = text.slice(0, at) + '\n\n```' + (tags >= 8 ? 'html' : 'css') + '\n' + text.slice(at).trim() + '\n```';
+    }
+  }
   if (typeof text !== 'string') return text;
   text = text.replace(/\s*from general knowledge, may be outdated\.?\s*$/i, '');
   return text.split(/(```[\s\S]*?(?:```|$))/).map((part, i) => {
@@ -218,6 +233,9 @@ function fixSourceTags(text, sources) {
   }).replace(/\u3010[^\u3011]*\u3011/g, '');
 }
 function renderInline(text, sources, onOpenSource, onOpenEntity) {
+  text = String(text || '')
+    .replace(/\[{1,2}\s*cite\s*:\s*([^\[\]]+?)\s*\]{1,2}/gi, (m, l) => l.split(/[,;]/).map((d) => d.trim().replace(/^(https?:\/\/)?(www\.)?/i, '').replace(/[\/?#].*$/, '')).filter((d) => d.includes('.') && d.toLowerCase() !== 'domain.com').map((d) => '[[cite:' + d + ']]').join(''))
+    .replace(/\*\*((?:(?!\*\*)[^\n])+?)\s*((?:\[\[cite:[^\]]+\]\])+)\s*([.,;:]?)\*\*/g, '**$1$3**$2');
   text = String(text || '').replace(/\[\[[^\]]*$/, '');
 text = String(text || '').replace(/\[\[?\s*\d+\s*\]\(\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}[^)\s]*)\s*\)\]?/gi, function (m, d) { return '[[cite:' + String(d).replace(/^www\./, '').replace(/[\/?#].*$/, '') + ']]'; });
   text = fixSourceTags(text, sources); text = String(text || "").replace(/\[\[\s*sources?\s*:\s*([^\]]+)\]\]/gi, function (m, l) { return l.split(/[,;]/).map(function (d) { return "[[cite:" + d.trim() + "]]"; }).join(""); });
@@ -501,11 +519,12 @@ function renderBlock(
     const code = fenceMatch[2].replace(/\n$/, '');
     const artifactId = `${messageId || 'msg'}-${key}`;
     return (
-      (lang === 'chart' ? <ChartCard key={key} code={code} /> : lang === 'photos' ? <PhotoSections key={key} code={code} /> : lang === 'music' ? <MusicCardGem key={key} data={(() => { try { return JSON.parse(code) } catch (e) { return null } })()} /> : lang === 'guide' ? <GuideCard key={key} code={code} /> : lang === 'plan' ? <PlanCard key={key} code={code} /> : lang === 'lesson' ? <LessonCard key={key} code={code} /> : lang === 'riddles' ? <RiddleCard key={key} code={code} /> : lang === 'films' ? <FilmList key={key} code={code} /> : lang === 'movies' ? <MoviesCard key={key} code={code} /> : lang === 'calc' ? <CalcCard key={key} code={code} /> : lang === 'mathwork' ? <PaperWork key={key} code={code} /> : lang === 'widget' ? <InteractiveWidget key={key} code={code} /> : lang === 'website' ? <WebPreview key={key} code={code} /> : <GeminiCodeBlock key={key} language={lang} code={code} />)
+      (lang === 'chart' ? <ChartCard key={key} code={code} /> : lang === 'photos' ? <PhotoSections key={key} code={code} /> : lang === 'music' ? <MusicCardGem key={key} data={(() => { try { return JSON.parse(code) } catch (e) { return null } })()} /> : lang === 'guide' ? <GuideCard key={key} code={code} /> : lang === 'plan' ? <PlanCard key={key} code={code} /> : lang === 'lesson' ? <LessonCard key={key} code={code} /> : lang === 'riddles' ? <RiddleCard key={key} code={code} /> : lang === 'films' ? <FilmList key={key} code={code} /> : lang === 'movies' ? <MoviesCard key={key} code={code} /> : lang === 'books' ? <BookCards key={key} code={code} /> : lang === 'calc' ? <CalcCard key={key} code={code} /> : lang === 'mathwork' ? <PaperWork key={key} code={code} /> : lang === 'widget' ? <InteractiveWidget key={key} code={code} /> : lang === 'website' ? <WebPreview key={key} code={code} /> : <GeminiCodeBlock key={key} language={lang} code={code} />)
     );
   }
 
   const openFence = trimmed.match(/^```(\S*)/);
+  /* raw-guard */ if (/^```(photos|chart|music|guide|plan|mathwork|movies|books|films|family|tree|news|molecule|weather|trailer|timeline|compare|recipe|quiz|itinerary|products|jobs|report|diagram|mindmap)/i.test(trimmed)) { return <div key={key} className="animate-pulse" style={{ height: 200, borderRadius: 18, background: 'rgba(128,128,128,0.14)', margin: '14px 0' }} />; }
   if (openFence && isStreamingLast) {
     const codeLines = trimmed.split('\n').slice(1);
     const partialCode = codeLines.join('\n');
@@ -549,10 +568,23 @@ function renderBlock(
     return renderTable(lines, sources, key, onOpenSource, onOpenEntity);
   }
 
+  /* ol-v1 */ const _isOl = lines.length > 0 && /^\s*\d+[.)]\s+/.test(lines[0]) && lines.every((l) => /^\s*\d+[.)]\s+/.test(l) || /^\s+[-*]\s+/.test(l));
+  if (_isOl) {
+    const _items = [];
+    lines.forEach((l) => { if (/^\s*\d+[.)]\s+/.test(l)) _items.push({ t: l.replace(/^\s*\d+[.)]\s+/, ''), subs: [] }); else if (_items.length) _items[_items.length - 1].subs.push(l.replace(/^\s+[-*]\s+/, '')); });
+    const _st = parseInt((lines[0].match(/^\s*(\d+)/) || [1, 1])[1], 10) || 1;
+    return (
+      <ol key={key} start={_st} className="space-y-2.5" style={{ listStyleType: 'decimal', paddingLeft: 32, margin: '10px 0', lineHeight: 1.7 }}>
+        {_items.map((it, i) => (
+          <li key={i} style={{ paddingLeft: 4 }}>{renderInline(it.t, sources, onOpenSource, onOpenEntity)}{it.subs.length ? (<ul style={{ listStyleType: 'circle', paddingLeft: 28, margin: '8px 0 0', lineHeight: 1.7 }}>{it.subs.map((s, j) => (<li key={j} style={{ marginTop: 6 }}>{renderInline(s, sources, onOpenSource, onOpenEntity)}</li>))}</ul>) : null}</li>
+        ))}
+      </ol>
+    );
+  }
   const isList = lines.length > 0 && lines.every((l) => /^\s*[-*]\s+/.test(l));
   if (isList) {
     return (
-      <ul key={key} className="list-disc pl-5 space-y-1.5">
+      <ul key={key} className="space-y-2.5" style={{ listStyleType: 'circle', paddingLeft: 32, margin: '10px 0', lineHeight: 1.7 }}>
         {lines.map((line, i) => (
           <li key={i}>{renderInline(line.replace(/^\s*[-*]\s+/, ''), sources, onOpenSource, onOpenEntity)}</li>
         ))}
@@ -575,7 +607,7 @@ function gemTopic2(text) {
     while ((m = re.exec(s)) && out.length < 2) {
       if (/:\s*$/.test(m[1])) continue;
       const w = m[1].trim().replace(/[.,]+$/, '');
-      if (!w || w.split(/\s+/).length > 5 || /^\d/.test(w)) continue;
+      if (!w || w.split(/\s+/).length > 5 || /^\d/.test(w) || !/^[A-Z\u201c"]/.test(w)) continue;
       if (!out.some((x) => x.toLowerCase() === w.toLowerCase())) out.push(w);
     }
     return out.join(' and ');
@@ -587,33 +619,23 @@ const FU_TITLE = { 'font-family': FU_FONT, 'font-size': '20px', 'font-weight': '
 const FU_CARD = { 'font-family': FU_FONT, 'background': 'rgba(128,128,128,0.30)', 'border': '0', 'border-radius': '24px', 'padding': '20px 22px 16px', 'min-height': '108px', 'font-size': '15.5px', 'font-weight': '400', 'line-height': '1.45', 'letter-spacing': 'normal' };
 const fuImp = (el, o) => { if (el) for (const k in o) el.style.setProperty(k, o[k], 'important'); }; // FU_IMP
 function FollowUps({ items = [], onClick, topic = '' }) {
-  if (!items || !items.length) return null;
-  const go = (q) => { if (typeof onClick === 'function') onClick(q); };
-  const css = `@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&display=swap');
-.fu3, .fu3 * { font-family: "Google Sans", "Google Sans Text", "DM Sans", Inter, system-ui, sans-serif !important; letter-spacing: normal !important; word-spacing: normal !important; font-kerning: normal !important; }
-.fu3 .fu3-title { font-size: 20px !important; font-weight: 400 !important; line-height: 1.35 !important; margin: 0 0 16px !important; }
-.fu3 .fu3-grid { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)) !important; gap: 12px !important; max-width: 720px !important; }
-.fu3 .fu3-card { background: rgba(128,128,128,0.13) !important; border: 0 !important; border-radius: 24px !important; padding: 20px 22px 16px !important; min-height: 108px !important; display: flex !important; flex-direction: column !important; justify-content: space-between !important; gap: 14px !important; cursor: pointer; font-size: 15.5px !important; font-weight: 400 !important; line-height: 1.45 !important; text-align: left !important; transition: background .15s; }
-.fu3 .fu3-card:hover { filter: brightness(0.92); }
-.fu3 .fu3-arrow { opacity: .85; display: flex; }`;
+  const list = (items || []).map((q) => (typeof q === 'string' ? q : (q && (q.text || q.q || q.question)) || '')).filter(Boolean).slice(0, 4);
+  if (!list.length) return null;
+  const hi = (e, on) => { e.currentTarget.style.background = on ? 'rgba(128,128,128,0.10)' : 'transparent'; };
   return (
-    <div className="fu3" style={{ marginTop: 22 }}>
-      <style>{css}</style>
-      <div className="fu3-title" ref={(el) => fuImp(el, FU_TITLE)}>{topic ? 'Explore more about ' + topic + ':' : 'Explore more:'}</div>
-      <div className="fu3-grid">
-        {items.slice(0, 2).map((q, i) => (
-          <div key={i} role="button" tabIndex={0} className="fu3-card" ref={(el) => fuImp(el, FU_CARD)} onClick={() => go(q)} onKeyDown={(e) => { if (e.key === 'Enter') go(q); }}>
-            <span>{q}</span>
-            <span className="fu3-arrow">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 5v5a4 4 0 0 0 4 4h11" /><path d="M16 10l4 4-4 4" /></svg>
-            </span>
-          </div>
-        ))}
-      </div>
+    <div style={{ marginTop: 20, maxWidth: 720 }}>
+      <div style={{ height: 1, background: 'rgba(128,128,128,0.22)' }} />
+      <div style={{ fontSize: 12.5, letterSpacing: '0.02em', opacity: 0.55, margin: '14px 0 4px 6px' }}>Suggested follow-ups</div>
+      {list.map((q, i) => (
+        <button key={i} type="button" onClick={() => { if (onClick) onClick(q); }} onMouseEnter={(e) => hi(e, true)} onMouseLeave={(e) => hi(e, false)} style={{ display: 'flex', alignItems: 'flex-start', gap: 14, width: '100%', textAlign: 'left', border: 'none', borderBottom: i < list.length - 1 ? '1px solid rgba(128,128,128,0.18)' : 'none', background: 'transparent', color: 'inherit', fontFamily: 'inherit', fontSize: 16, lineHeight: 1.5, padding: '14px 8px', cursor: 'pointer', borderRadius: 8, transition: 'background .15s ease' }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 3, opacity: 0.75 }}><path d="M5 4v7a3 3 0 0 0 3 3h10M14 10l4 4-4 4" /></svg>
+          <span>{q}</span>
+        </button>
+      ))}
     </div>
   );
 }
-export default function AnswerCard({
+function AnswerCardBase({
   content = '',
   sources = [],
   jobs = [],
@@ -634,10 +656,11 @@ export default function AnswerCard({
   onOpenSourceDetail,
   onOpenEntity,
   onOpenArtifact,
+  stock,
 }) {
   const [lightboxIndex, setLightboxIndex] = useState(null);
   const holdCaption = streaming && (!images || images.length === 0) && /^\s*Here (is|are) (the )?images?\b/i.test(content);
-  const smoothContent = useSmoothText(content);
+  const smoothContent = useSmoothText(content, streaming);
   const blocks = holdCaption ? [] : splitIntoBlocks(tidyAnswer(smoothContent));
 
   const openSourcesList = () => onOpenSources?.(sources, images);
@@ -657,6 +680,8 @@ export default function AnswerCard({
     <div className="max-w-3xl">
       <StoicThinking steps={steps} sources={sources} images={images} streaming={streaming} />
 
+      <i data-sx="1" hidden />
+      {stock && <StockCard data={stock} />}
       <ClockCards clocks={clocks} />
       {report && <ReportCard report={report} />}
       <NewsCard items={(videos || []).filter((v) => !(v && v.ytLink))} /><VideoLinks items={(videos || []).filter((v) => v && v.ytLink)} />
@@ -665,6 +690,7 @@ export default function AnswerCard({
 
       {/* wide sources bar hidden: the book pill under the answer opens the list */}
 
+      {hasImages && <div style={{ animation: 'saIn .6s ease both', marginBottom: 16 }}><style>{'@keyframes saIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}'}</style><ImageGridSwitch images={images} onImageClick={(img) => { const u = (x) => x.url || x.src; window.dispatchEvent(new CustomEvent('stoic-video', { detail: null })); window.dispatchEvent(new CustomEvent('stoic-image', { detail: { images: images.map((x) => ({ src: u(x), thumb: x.thumb || x.thumbnail || '', title: x.title || x.alt || x.description || '', link: x.page || x.sourceUrl || x.link || '' })), index: Math.max(0, images.findIndex((x) => u(x) === u(img))) } })); }} /></div>} {/* moved-below */}
       <div className="answer-smooth space-y-4" style={{ fontFamily: 'Inter, -apple-system, "Segoe UI", system-ui, sans-serif', fontSize: 16, lineHeight: 1.7, color: "#e8e6e1", maxWidth: 720, letterSpacing: "0.003em", textWrap: "pretty", overflowWrap: "break-word", WebkitFontSmoothing: "antialiased" }}>
         {blocks.map((block, i) => {
           const isLast = i === blocks.length - 1;
@@ -693,7 +719,7 @@ export default function AnswerCard({
           );
         })}
       </div>
-      {hasImages && <div style={{ animation: 'saIn .6s ease both', marginTop: 16 }}><style>{'@keyframes saIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}'}</style><ImageGridSwitch images={images} onImageClick={(img) => { const u = (x) => x.url || x.src; window.dispatchEvent(new CustomEvent('stoic-video', { detail: null })); window.dispatchEvent(new CustomEvent('stoic-image', { detail: { images: images.map((x) => ({ src: u(x), thumb: x.thumb || x.thumbnail || '', title: x.title || x.alt || x.description || '', link: x.page || x.sourceUrl || x.link || '' })), index: Math.max(0, images.findIndex((x) => u(x) === u(img))) } })); }} /></div>} {/* moved-below */}
+
       {!hasImages && !streaming && !/\x60\x60\x60photos/.test(content) && <TopicGallery content={content} />}
 
       {!streaming && (
@@ -719,4 +745,8 @@ export default function AnswerCard({
       />
     </div>
   );
+}
+
+export default function AnswerCard(props) {
+  return (<><AnswerCardBase {...props} /><SiteCards data={props} /></>);
 }

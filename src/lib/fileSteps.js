@@ -1,7 +1,7 @@
 const PANEL_TYPES = ['video', 'pdf'];
 const LABEL = { video: 'video', image: 'image', pdf: 'PDF', docx: 'document', zip: 'archive', audio: 'audio', text: 'text file' };
 
-export function buildFileSteps(metas) {
+export function buildFileSteps(metas) { /* nofile-style */ if (true) return [];
   const list = (Array.isArray(metas) ? metas : []).filter((a) => PANEL_TYPES.includes(a.type));
   const out = [];
   list.forEach((a, n) => {

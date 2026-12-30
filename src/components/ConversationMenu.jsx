@@ -76,7 +76,7 @@ export default function ConversationMenu({
 
   return (
     <div
-      ref={menuRef}
+      ref={(el) => { menuRef.current = el; stoicBeside(el, 200); }}
       onClick={(e) => e.stopPropagation()}
       className="cm-menu z-[200] w-[184px] rounded-xl border border-white/[0.08] p-1.5 shadow-xl shadow-black/40"
       style={{
@@ -123,4 +123,28 @@ export default function ConversationMenu({
         onClick={() => done(() => onDelete && onDelete(session.id))} />
     </div>
   );
+}
+function stoicBeside(el, width) {
+  if (!el || el.__beside) return;
+  el.__beside = true;
+  const row = el.parentElement;
+  const set = (k, v) => { if (el.style.getPropertyValue(k) !== v || el.style.getPropertyPriority(k) !== 'important') el.style.setProperty(k, v, 'important'); };
+  const tick = () => {
+    if (!el.isConnected) return;
+    const r = row.getBoundingClientRect();
+    set('position', 'fixed');
+    set('width', width + 'px');
+    set('min-width', '0px');
+    set('max-width', width + 'px');
+    set('height', 'auto');
+    set('left', Math.round(r.right + 6) + 'px');
+    set('top', Math.round(Math.max(8, Math.min(r.top, window.innerHeight - el.offsetHeight - 8))) + 'px');
+    set('right', 'auto');
+    set('bottom', 'auto');
+    set('margin', '0px');
+    set('transform', 'none');
+    set('translate', 'none');
+    requestAnimationFrame(tick);
+  };
+  tick();
 }

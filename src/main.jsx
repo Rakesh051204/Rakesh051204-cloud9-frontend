@@ -1,3 +1,20 @@
+import './mobilePolish.js';
+import './voiceRoute.js';
+import './photoRow.js';
+import './citeIcons.js';
+import './diceLoader.js';
+import './voiceGlow.js';
+// scrollMemory off
+import './whiteEdit.js';
+import './voiceFlag.js';
+import './dailyQuote.js';
+import './whitePanels.js';
+import './voiceActions.js';
+import './headsetListen.js';
+import './headset.css';
+import './hgInvertFix';
+import './sourceTalkGuard';
+import './hourglassGuard';
 import './__fadeFix.css';
 import './lib/sidebarClaudeStyle.css';
 import './lib/speechShim.js';

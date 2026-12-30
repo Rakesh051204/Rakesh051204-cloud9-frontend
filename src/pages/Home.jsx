@@ -1,3 +1,4 @@
+import SideCanvas from '../components/SideCanvas';
 import IncognitoHat from '../components/IncognitoHat.jsx';
 import confirmDeleteChat from '../components/ConfirmDeleteModal.jsx';
 import StoicSkull from '../components/StoicSkull';
@@ -50,6 +51,7 @@ function makeSessionId() {
 }
 
 const SuggestCards = () => null; /* removed */
+import ManusHome from '../components/ManusHome';
 import '../components/selectionPopup.js';
 const SG_POOL = [
   { Icon: SgBook, items: ["Break down how neural networks learn", "Teach me SQL joins with simple examples", "Explain how GPS finds your location", "How do vaccines train the immune system?", "Explain blockchain like I am 12"] },
@@ -145,7 +147,9 @@ function withBuilds(sid, list) {
   if (lastIdx >= 0 && out[lastIdx].build) out[lastIdx] = { ...out[lastIdx], build: { ...out[lastIdx].build, autoOpen: true } }
   return out
 }
-function localMsgs(id) { try { const s = JSON.parse(localStorage.getItem('stoic_sessions') || '[]').find((x) => x && x.id === id); const l = s && s.messages; return l && l.length ? l.map((m) => ({ ...m, streaming: false })) : null } catch (e) { return null } }
+let LM_RAW = null, LM_LIST = []
+function sessionList() { const raw = localStorage.getItem('stoic_sessions') || '[]'; if (raw !== LM_RAW) { LM_LIST = JSON.parse(raw); LM_RAW = raw } return LM_LIST }
+function localMsgs(id) { try { const s = sessionList().find((x) => x && x.id === id); const l = s && s.messages; return l && l.length ? l.map((m) => ({ ...m, streaming: false })) : null } catch (e) { return null } }
 export default function Home({ activeTab, setActiveTab, openSession, onSessionChange, newChatTick }) {
   const navigate = useNavigate();
   const [messages, setMessages] = useState([]);
@@ -181,6 +185,8 @@ export default function Home({ activeTab, setActiveTab, openSession, onSessionCh
   const [codeAnalysisEnabled, setCodeAnalysisEnabled] = useState(false);
 
   const [panelOpen, setPanelOpen] = useState(false);
+  /* stoic-one-canvas */ useEffect(() => { if (panelOpen) { window.__stoicSwapUntil = Date.now() + 500; window.dispatchEvent(new CustomEvent('stoic:close-file')); } }, [panelOpen]);
+  useEffect(() => { const h = () => { window.__stoicSwapUntil = Date.now() + 500; setPanelOpen(false); }; window.addEventListener('stoic:close-panel', h); return () => window.removeEventListener('stoic:close-panel', h); }, []);
   const [panelTab, setPanelTab] = useState('sources');
   const [panelSources, setPanelSources] = useState([]);
   const [panelImages, setPanelImages] = useState([]);
@@ -216,19 +222,19 @@ export default function Home({ activeTab, setActiveTab, openSession, onSessionCh
 
   const openSourcesPanel = (sources, images) => {
     setPanelMode('manual');
-    setPanelSources(sources || []); setPanelImages(images || []); setPanelTab('sources'); setFocusedItem(null); setPanelOpen(true);
+    setPanelMode('static'); /* stoic-pin-sources */ setPanelSources(sources || []); setPanelImages(images || []); setPanelTab('sources'); setFocusedItem(null); setPanelOpen(true);
   };
   const openImagesPanel = (sources, images) => {
     setPanelMode('manual');
-    setPanelSources(sources || []); setPanelImages(images || []); setPanelTab('images'); setFocusedItem(null); setPanelOpen(true);
+    setPanelMode('static'); /* stoic-pin-sources */ setPanelSources(sources || []); setPanelImages(images || []); setPanelTab('images'); setFocusedItem(null); setPanelOpen(true);
   };
   const openSourceDetail = (source, sources, images) => {
     setPanelMode('manual');
-    setPanelSources(sources || []); setPanelImages(images || []); setPanelTab('sources'); setFocusedItem({ type: 'source', data: source }); setPanelOpen(true);
+    setPanelMode('static'); /* stoic-pin-sources */ setPanelSources(sources || []); setPanelImages(images || []); setPanelTab('sources'); setFocusedItem({ type: 'source', data: source }); setPanelOpen(true);
   };
   const openEntityDetail = (name, sources, images) => {
     setPanelMode('manual');
-    setPanelSources(sources || []); setPanelImages(images || []); setFocusedItem({ type: 'entity', data: { name } }); setPanelOpen(true);
+    setPanelMode('static'); /* stoic-pin-sources */ setPanelSources(sources || []); setPanelImages(images || []); setFocusedItem({ type: 'entity', data: { name } }); setPanelOpen(true);
   };
   const closePanel = () => setPanelOpen(false);
   useEffect(() => { if (panelOpen) window.dispatchEvent(new CustomEvent('stoic:close-file')); }, [panelOpen]);
@@ -247,7 +253,7 @@ export default function Home({ activeTab, setActiveTab, openSession, onSessionCh
       const d = await r.json();
       if (!r.ok || !d.conversation || !d.conversation.id) throw new Error(d.error || 'failed');
       nid = d.conversation.id;
-      try { const _bp = JSON.parse(localStorage.getItem('stoic-branch-parents') || '{}'); _bp[nid] = { id: fp.sid, title: d.conversation.title || 'Previous chat' }; localStorage.setItem('stoic-branch-parents', JSON.stringify(_bp)); } catch (_e) {}
+      try { const _bp = JSON.parse(localStorage.getItem('stoic-branch-parents') || '{}'); _bp[nid] = { id: fp.sid, title: d.conversation.title || 'Previous chat', n: fp.count }; localStorage.setItem('stoic-branch-parents', JSON.stringify(_bp)); } catch (_e) {}
       window.dispatchEvent(new CustomEvent('stoic:sessions-changed'));
     } catch (err) { alert('Could not create the fork: ' + err.message); return; }
     setForkPending(null);
@@ -263,11 +269,11 @@ export default function Home({ activeTab, setActiveTab, openSession, onSessionCh
         for (let i = list.length - 1; i >= 0; i--) { const m = list[i]; if (m && m.role === 'assistant' && String(m.content || '').trim() === txt) { idx = i; break; } }
         if (idx < 0) { for (let i = list.length - 1; i >= 0; i--) { if (list[i] && list[i].role === 'assistant') { idx = i; break; } } }
         if (idx < 0) { alert('Branch: there is no answer in this chat to branch from yet.'); return; }
-        if (!curSidRef.current) { alert('Branch: this chat is not saved yet. Send a message and wait for the answer first.'); return; } const r = null; setForkPending({ sid: curSidRef.current, count: idx + 1 }); return;
+        if (!curSidRef.current) { alert('Branch: this chat is not saved yet. Send a message and wait for the answer first.'); return; } const r = await fetch(API_BASE + '/api/conversations/' + curSidRef.current + '/branch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ count: idx + 1 }) });
         const d = await r.json();
         if (!r.ok || !d.conversation || !d.conversation.id) throw new Error(d.error || 'failed');
         window.dispatchEvent(new CustomEvent('stoic:sessions-changed'));
-        try { const _bp = JSON.parse(localStorage.getItem('stoic-branch-parents') || '{}'); _bp[d.conversation.id] = { id: curSidRef.current, title: d.conversation.title || 'Previous chat' }; localStorage.setItem('stoic-branch-parents', JSON.stringify(_bp)); } catch (_e) {} handleSessionClick(d.conversation.id);
+        try { const _bp = JSON.parse(localStorage.getItem('stoic-branch-parents') || '{}'); _bp[d.conversation.id] = { id: curSidRef.current, title: d.conversation.title || 'Previous chat', n: idx + 1 }; localStorage.setItem('stoic-branch-parents', JSON.stringify(_bp)); } catch (_e) {} handleSessionClick(d.conversation.id);
       } catch (err) { alert('Could not branch this chat: ' + err.message); }
     };
     window.addEventListener('stoic:branch', onBranch);
@@ -426,7 +432,7 @@ export default function Home({ activeTab, setActiveTab, openSession, onSessionCh
     if (!container) return;
     const userMsgEls = container.querySelectorAll('[data-role="user"]');
     const lastUserMsgEl = userMsgEls[userMsgEls.length - 1];
-    if (instantRef.current) { const jump = () => container.scrollTo({ top: container.scrollHeight, behavior: 'instant' }); jump(); setTimeout(jump, 80); setTimeout(jump, 200); setTimeout(jump, 280); lastMessageAddedAtRef.current = Date.now(); autoStickRef.current = true; return; }
+    if (instantRef.current) { lastMessageAddedAtRef.current = Date.now(); return; }
     if (lastUserMsgEl) { stoicGlideTo2(container, lastUserMsgEl); /* PIN-MARK */ try { stoicPin(container, lastUserMsgEl); } catch (_p) {} }
     else messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     lastMessageAddedAtRef.current = Date.now();
@@ -550,6 +556,8 @@ export default function Home({ activeTab, setActiveTab, openSession, onSessionCh
             case 'jobs':
               /* old jobs card disabled */
               break;
+            case 'stock': patchAssistant(msg => ({ ...msg, stock: payload })); break;
+            case 'corrected': setMessages((prev) => { const a = prev.slice(); for (let i = a.length - 1; i >= 0; i--) { if (a[i].role === 'user') { a[i] = { ...a[i], content: payload.text || a[i].content }; break; } } return a; }); break;
             case 'token':
               pushTok(payload.text || '');
               break;
@@ -704,54 +712,38 @@ export default function Home({ activeTab, setActiveTab, openSession, onSessionCh
   const handleStop = () => abortControllerRef.current?.abort();
   const handleToggleIncognito = () => { setIncognito(v => !v); newChat(); };
   const handleOpenVoice = () => setVoiceOpen(true);
-  const newChat = () => { clearInterval(pinRef.current); try { if (messages.length && !String(messages[0].id).startsWith('load-err-') && !String(messages[0].id).startsWith('empty-')) chatCache.current.set(currentSessionId, messages) } catch (e) {} loadSeq.current++; instantRef.current = false; setOpening(false); /* stream keeps running */ setMessages([]); { const nid = makeSessionId(); curSidRef.current = nid; setCurrentSessionId(nid); try { localStorage.removeItem('stoic_last_session') } catch (e) {} } setPanelOpen(false); };
+  const newChat = () => { if (scrollContainerRef.current && messages.length) { const c = scrollContainerRef.current; (window.__stoicPos = window.__stoicPos || {})[currentSessionId] = c.scrollHeight - c.scrollTop - c.clientHeight < 60 ? null : c.scrollTop; } clearInterval(pinRef.current); try { if (messages.length && !String(messages[0].id).startsWith('load-err-') && !String(messages[0].id).startsWith('empty-')) chatCache.current.set(currentSessionId, messages) } catch (e) {} loadSeq.current++; instantRef.current = false; setOpening(false); /* stream keeps running */ setMessages([]); { const nid = makeSessionId(); curSidRef.current = nid; setCurrentSessionId(nid); try { localStorage.removeItem('stoic_last_session') } catch (e) {} } setPanelOpen(false); };
   const loadSeq = useRef(0)
       const scrollPos = useRef(new Map())
   const revealRef = useRef(null)
   useLayoutEffect(() => {
-    const r = revealRef.current
-    if (!r || Date.now() > r.until || !messages.length) return
-    const c = scrollContainerRef.current
-    if (!c) return
-    if (spacerRef.current) spacerRef.current.style.height = '0px'
-    if (!r.faded) {
-      r.faded = true
-      c.style.transition = 'none'
-      c.style.opacity = '0'
-      /* revealed by observer */
-    }
-    window.__stoicOwnScroll = true
-    try { const _sp = scrollPos.current.get(currentSessionId); c.scrollTop = (_sp && !_sp.atBottom) ? _sp.top : c.scrollHeight } finally { window.__stoicOwnScroll = false }
+    const r = revealRef.current;
+    const c = scrollContainerRef.current;
+    if (!r || r.started || !c || !messages.length) return;
+    r.started = true;
+    let raf = 0;
+    const t0 = Date.now();
+    const names = ['wheel', 'touchstart', 'mousedown', 'keydown'];
+    const stop = () => { cancelAnimationFrame(raf); names.forEach((n) => window.removeEventListener(n, stop, true)); };
+    const hold = () => {
+      c.scrollTop = r.top == null ? c.scrollHeight : r.top;
+      if (Date.now() - t0 < 5000) raf = requestAnimationFrame(hold); else stop();
+    };
+    r.stop = stop;
+    names.forEach((n) => window.addEventListener(n, stop, { capture: true, passive: true }));
+    c.style.transition = 'none';
+    c.style.opacity = '1';
+    hold();
   }, [messages])
   useEffect(() => { const h = setTimeout(() => { try { saveThinking(currentSessionId, messages) } catch (e) {} }, messages.some((m) => m && m.streaming) ? 1500 : 0); return () => clearTimeout(h) }, [messages, currentSessionId])
-  useEffect(() => {
-    const c = scrollContainerRef.current;
-    if (!c || !currentSessionId) return undefined;
-    const inner = c.firstElementChild;
-    if (!inner || typeof ResizeObserver === 'undefined') return undefined;
-    let stopped = false; let revealT = 0;
-    if (instantRef.current && messages.length) { c.style.transition = 'none'; c.style.opacity = '0'; }
-    const toBottom = () => { window.__stoicOwnScroll = true; try { const _sp = scrollPos.current.get(currentSessionId); c.scrollTop = (_sp && !_sp.atBottom) ? _sp.top : c.scrollHeight; } finally { window.__stoicOwnScroll = false; } };
-    const show = () => { c.style.transition = 'opacity .15s ease'; c.style.opacity = '1'; };
-    const evs = ['wheel', 'touchstart', 'mousedown', 'keydown'];
-    const stop = () => { stopped = true; try { ro.disconnect(); } catch (e) {} show(); };
-    const ro = new ResizeObserver(() => {
-      if (stopped || !instantRef.current) return;
-      toBottom();
-      clearTimeout(revealT); revealT = setTimeout(show, 140);
-    });
-    ro.observe(inner);
-    evs.forEach((n) => c.addEventListener(n, stop, { once: true, passive: true }));
-    const end = setTimeout(stop, 2200);
-    return () => { stopped = true; try { ro.disconnect(); } catch (e) {} clearTimeout(end); clearTimeout(revealT); evs.forEach((n) => c.removeEventListener(n, stop)); };
-  }, [currentSessionId, messages.length > 0]);
+  
   const handleSessionClick = async (id) => {
-    try { const _c0 = scrollContainerRef.current; if (_c0 && currentSessionId) scrollPos.current.set(currentSessionId, { top: _c0.scrollTop, atBottom: (_c0.scrollHeight - _c0.scrollTop - _c0.clientHeight) < 60 }) } catch (e) {} const seq = ++loadSeq.current; clearInterval(pinRef.current)
+    if (scrollContainerRef.current && messages.length) { const c = scrollContainerRef.current; (window.__stoicPos = window.__stoicPos || {})[currentSessionId] = c.scrollHeight - c.scrollTop - c.clientHeight < 60 ? null : c.scrollTop; } try { const _c0 = scrollContainerRef.current; if (_c0 && currentSessionId) scrollPos.current.set(currentSessionId, { top: _c0.scrollTop, atBottom: (_c0.scrollHeight - _c0.scrollTop - _c0.clientHeight) < 60 }) } catch (e) {} const seq = ++loadSeq.current; clearInterval(pinRef.current)
     /* stream keeps running */
     if (messages.length && !String(messages[0].id).startsWith('load-err-') && !String(messages[0].id).startsWith('empty-')) chatCache.current.set(currentSessionId, messages)
     curSidRef.current = id; setCurrentSessionId(id)
     setPanelOpen(false)
-    instantRef.current = true; cancelAnimationFrame(glideRaf.current); revealRef.current = { until: Date.now() + 4000, faded: false }
+    instantRef.current = true; try { scrollContainerRef.current.style.scrollBehavior = 'auto'; } catch (e) {} cancelAnimationFrame(glideRaf.current); revealRef.current?.stop?.(); revealRef.current = { top: (window.__stoicPos || {})[id] }
     const hit = chatCache.current.get(id)
     if (hit) setMessages(rehydrate(id, hit))
     else { const _lm0 = localMsgs(id); if (_lm0 && _lm0.length) { setMessages(withBuilds(id, rehydrate(id, _lm0))) } else { const _lm0 = localMsgs(id); if (_lm0 && _lm0.length) { setMessages(withBuilds(id, rehydrate(id, _lm0))) } else { setMessages([]); setOpening(true) } } }
@@ -761,7 +753,8 @@ export default function Home({ activeTab, setActiveTab, openSession, onSessionCh
         if (seq !== loadSeq.current) return
         const list = saved || []
         if (list.length) chatCache.current.set(id, list)
-        if ((!hit || list.length !== hit.length) && !(hit && hit.some((m) => m && m.streaming))) {
+        /* hist-same */ const _lmx = localMsgs(id) || []; const _same = !hit && list.length > 0 && _lmx.length === list.length && String((_lmx[_lmx.length - 1] || {}).content || '').length === String((list[list.length - 1] || {}).content || '').length;
+        if (!_same && (!hit || list.length !== hit.length) && !(hit && hit.some((m) => m && m.streaming))) {
           setMessages(list.length && !((localMsgs(id) || []).length > list.length) ? withBuilds(id, rehydrate(id, list)) : (localMsgs(id) || [{ id: 'empty-' + id, role: 'assistant', content: 'This chat has no saved messages on the server.' }]))
         }
         setOpening(false)
@@ -873,7 +866,7 @@ useEffect(() => { try { if (incognito || !currentSessionId || !messages.length) 
             projects={stoicProjects}
             onCreateProject={handleCreateProject}
           />
-          <div className="flex-1 overflow-hidden px-4" style={{ overscrollBehavior: 'none' }}>
+          <div className="flex-1 overflow-hidden px-4" style={{ overscrollBehavior: 'none', overflowY: 'auto' }}>
             <div className="min-h-full flex flex-col items-center justify-center stoic-centered" style={{ paddingTop: 0, paddingBottom: '9vh' }}>
               <div className="max-w-3xl w-full text-center">
                 {incognito ? (
@@ -888,12 +881,13 @@ useEffect(() => { try { if (incognito || !currentSessionId || !messages.length) 
                   </>
                 ) : (
                   <>
-                    <h1 className="text-2xl sm:text-3xl font-bold text-white" style={{ marginBottom: 28 }}>
-                      {(window.__stoicHomeLine = window.__stoicHomeLine || ["Ask anything.", "What are you curious about?", "Got a question?", "Let\u2019s figure it out.", "Start with a question.", "What do you want to know?", "Think out loud.", "What should we explore?"][Math.floor(Math.random() * 8)])}
+                    <h1 className="mx-h1 text-white" style={{ marginBottom: 28, fontSize: 40, fontWeight: 400, fontFamily: 'Georgia, serif' }}>
+                      What can I do for you?
                     </h1>
                   </>
                 )}
-                <SearchBox
+                {incognito ? <p className="mt-6 text-sm" style={{ color: "rgba(242,242,240,0.5)" }}>Sessions you create won&apos;t save to your history and expire after 24 hours</p> : (!voiceOpen && <div className="mb-5 stoic-suggest"><ManusHome onConnect={handleConnectApps} /></div>)}
+<div className="mx-composer"><SearchBox
                   onSend={forkSend} loading={loading} answering={!!(typeof messages !== 'undefined' && messages && messages.length && String((messages[messages.length - 1] || {}).content || '').length > 0)} onStop={handleStop} onOpenVoice={handleOpenVoice}
                   model={selectedModel} onModelChange={setSelectedModel} incognito={incognito} sessionId={currentSessionId}
                   onFileUploaded={handleFileUploaded} deepResearchEnabled={deepResearchEnabled}
@@ -904,8 +898,8 @@ useEffect(() => { try { if (incognito || !currentSessionId || !messages.length) 
                   computerOpen={computerOpen}
                   onToggleComputer={() => setComputerOpen((v) => !v)}
                   computerScenes={computerScenes}
-                />
-                {incognito ? <p className="mt-6 text-sm" style={{ color: "rgba(242,242,240,0.5)" }}>Sessions you create won&apos;t save to your history and expire after 24 hours</p> : (!voiceOpen && <div className="mt-5 stoic-suggest"><SuggestCards onSelect={sendMessage} /></div>)}
+                /></div>
+                
               </div>
             </div>
           </div>
@@ -936,13 +930,13 @@ useEffect(() => { try { if (incognito || !currentSessionId || !messages.length) 
           <div className="flex-1 relative overflow-hidden">
             <style>{'@keyframes stoicEnter{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}'}</style><div ref={scrollContainerRef} style={{ overflowAnchor: 'none', WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 40px), transparent 100%)', maskImage: 'linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 40px), transparent 100%)' }} className="h-full overflow-y-auto overflow-x-hidden px-4 py-6">
               <div className="max-w-3xl mx-auto w-full space-y-4" style={messages.length <= 2 && !instantRef.current ? { animation: 'stoicEnter .5s cubic-bezier(.22,1,.36,1) both' } : undefined}>
-                {/* BRANCH-FROM2 */}{(() => { let _p = null; try { _p = (JSON.parse(localStorage.getItem('stoic-branch-parents') || '{}'))[currentSessionId] || null; } catch (_e) {} return _p ? (<><style>{'.stoic-cont{transition:background .15s}.stoic-cont:hover{background:rgba(128,128,128,0.12)}'}</style><div role="button" className="stoic-cont" onClick={() => handleSessionClick(_p.id)} style={{ cursor: 'pointer', margin: '4px 0 22px', padding: '12px 16px', width: '100%', boxSizing: 'border-box', border: '1px solid rgba(128,128,128,0.3)', borderRadius: 12 }}><div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'rgba(128,128,128,0.95)' }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></svg>Continued from</div><div style={{ marginTop: 3, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{_p.title}</div></div></>) : null; })()}
+                {/* BRANCH-FROM2 */}{(() => { let _p = null; try { _p = (JSON.parse(localStorage.getItem('stoic-branch-parents') || '{}'))[currentSessionId] || null; } catch (_e) {} return false && _p ? (<><style>{'.stoic-cont{transition:background .15s}.stoic-cont:hover{background:rgba(128,128,128,0.12)}'}</style><div role="button" className="stoic-cont" onClick={() => handleSessionClick(_p.id)} style={{ cursor: 'pointer', margin: '4px 0 22px', padding: '12px 16px', width: '100%', boxSizing: 'border-box', border: '1px solid rgba(128,128,128,0.3)', borderRadius: 12 }}><div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'rgba(128,128,128,0.95)' }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></svg>Continued from</div><div style={{ marginTop: 3, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{_p.title}</div></div></>) : null; })()}
 {messages.map((msg, idx) => (
                   <div
                     key={msg.id || idx}
                     data-role={msg.role}
                     ref={(el) => { messageRefs.current[msg.id || idx] = el; }}
-                  >
+                  >{(() => { let _p = null; try { _p = (JSON.parse(localStorage.getItem('stoic-branch-parents') || '{}'))[currentSessionId] || null; } catch (_e) {} return _p && _p.n === idx ? (<div className="stoic-from" role="button" onClick={() => handleSessionClick(_p.id)} style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '26px 0', cursor: 'pointer', color: 'rgba(128,128,128,0.95)', fontSize: 13 }}><span style={{ flex: 1, borderTop: '1px solid rgba(128,128,128,0.3)' }} /><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></svg>From {String(_p.title || 'previous chat').replace(/^Branch \u2022 /, '')}</span><span style={{ flex: 1, borderTop: '1px solid rgba(128,128,128,0.3)' }} /></div>) : null; })()}
                     {msg.role === 'assistant' && (msg.streaming || (msg.steps && msg.steps.length > 0)) && (
                       (msg.streaming && !msg.content && !(msg.build && msg.build.steps && msg.build.steps.length)) ? ((msg.fileSteps && msg.fileSteps.length > 0) ? <StoicThinking steps={Object.assign([...(msg.steps || [])], { fileSteps: msg.fileSteps, fileSeconds: msg.fileSeconds })} sources={msg.sources} streaming={msg.streaming} /> : <StoicThinking steps={msg.steps} sources={msg.sources} images={msg.images} streaming={msg.streaming} />) : null
                     )}
@@ -957,7 +951,7 @@ useEffect(() => { try { if (incognito || !currentSessionId || !messages.length) 
                     
                   </div>
                 ))}
-                {opening && messages.length === 0 && (<div aria-hidden="true" style={{ paddingTop: 24 }}><style>{'@keyframes stoicPulse{0%,100%{opacity:.18}50%{opacity:.45}}'}</style>{[62, 88, 74, 46].map((w, i) => (<div key={i} style={{ height: 12, width: w + '%', borderRadius: 6, background: '#222', marginBottom: 14, animation: 'stoicPulse 1.3s ease-in-out infinite', animationDelay: (i * 0.12) + 's' }} />))}</div>)}<div ref={messagesEndRef} /><div ref={spacerRef} aria-hidden="true" style={{ height: 0, flexShrink: 0 }} />
+                {opening && messages.length === 0 && (<div aria-hidden="true" style={{ paddingTop: 24 }}><style>{'@keyframes stoicPulse{0%,100%{opacity:.18}50%{opacity:.45}}'}</style>{[62, 88, 74, 46].map((w, i) => (<div key={i} style={{ height: 12, width: w + '%', borderRadius: 6, background: '#222', marginBottom: 14, animation: 'stoicPulse 1.3s ease-in-out infinite', animationDelay: (i * 0.12) + 's' }} />))}</div>)}{(() => { let _p = null; try { _p = (JSON.parse(localStorage.getItem('stoic-branch-parents') || '{}'))[currentSessionId] || null; } catch (_e) {} return _p && _p.n === messages.length ? (<div className="stoic-from" role="button" onClick={() => handleSessionClick(_p.id)} style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '26px 0', cursor: 'pointer', color: 'rgba(128,128,128,0.95)', fontSize: 13 }}><span style={{ flex: 1, borderTop: '1px solid rgba(128,128,128,0.3)' }} /><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" /></svg>From {String(_p.title || 'previous chat').replace(/^Branch \u2022 /, '')}</span><span style={{ flex: 1, borderTop: '1px solid rgba(128,128,128,0.3)' }} /></div>) : null; })()}<div ref={messagesEndRef} /><div ref={spacerRef} aria-hidden="true" style={{ height: 0, flexShrink: 0 }} />
               </div>
             </div>
 
@@ -1000,7 +994,8 @@ useEffect(() => { try { if (incognito || !currentSessionId || !messages.length) 
         />
 
         <div id="paste-dock" className="h-full flex-shrink-0 flex" />
-      <SourcesPanel
+      <SideCanvas />
+<SourcesPanel
           open={panelOpen} onClose={closePanel}
           sources={panelSourcesToShow} images={panelImagesToShow}
           steps={panelStepsToShow} streaming={panelStreamingToShow}
