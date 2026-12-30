@@ -1,3 +1,4 @@
+import './userBadge.js';
 import './authLogos.js';
 import './authPage.js';
 import './mobilePolish.js';
