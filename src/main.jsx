@@ -1,5 +1,5 @@
 import './tabTitle.js';
-import './notifications.js';
+import './quickNotes.js';
 import './userBadge.js';
 import './authLogos.js';
 import './authPage.js';
