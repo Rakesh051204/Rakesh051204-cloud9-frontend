@@ -322,3 +322,8 @@ pre, table { max-width: 100%; overflow-x: auto; }
 /* STOIC-HEADINGS */
 #root h2 { font-size: 1.2rem !important; line-height: 1.4 !important; font-weight: 650 !important; margin: 16px 0 6px !important; }
 #root h3 { font-size: 1.05rem !important; line-height: 1.4 !important; font-weight: 650 !important; margin: 12px 0 4px !important; }
+
+/* STOIC-LINKS */
+.stoic-rich :is(p, li, td) a:not([class*="cite"]) { color: #1a63d8 !important; text-decoration: underline !important; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.stoic-rich ol { list-style: decimal !important; padding-left: 1.5em !important; }
+.stoic-rich li { margin: 6px 0; }
