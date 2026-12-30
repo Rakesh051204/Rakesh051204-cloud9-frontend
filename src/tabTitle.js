@@ -13,7 +13,20 @@ const chatName = () => {
   }
   return '';
 };
+const firstQuestion = () => {
+  for (const el of document.querySelectorAll('#root div, #root p')) {
+    const text = el.textContent.trim();
+    if (!text || text.length > 2000 || !el.parentElement) continue;
+    if (el.closest('aside, button, a, form, .stoic-rich, .mb-bar') || el.querySelector('button, a, input, textarea')) continue;
+    const s = getComputedStyle(el);
+    if (parseFloat(s.borderTopLeftRadius) < 12 || s.backgroundColor === 'rgba(0, 0, 0, 0)' || s.backgroundColor === 'transparent') continue;
+    const r = el.getBoundingClientRect(), p = el.parentElement.getBoundingClientRect();
+    if (r.width && r.left - p.left > 40 && p.right - r.right < 40) return text;
+  }
+  return '';
+};
 setInterval(() => {
-  const title = chatName() || 'Stoic';
+  const name = (chatName() || firstQuestion()).replace(/\s+/g, ' ');
+  const title = name ? (name.length > 60 ? name.slice(0, 60) + '…' : name) : 'Stoic';
   if (document.title !== title) document.title = title;
 }, 700);
