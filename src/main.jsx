@@ -1,3 +1,4 @@
+import './notifications.js';
 import './userBadge.js';
 import './authLogos.js';
 import './authPage.js';
