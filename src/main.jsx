@@ -1,3 +1,4 @@
+import './tabTitle.js';
 import './notifications.js';
 import './userBadge.js';
 import './authLogos.js';
