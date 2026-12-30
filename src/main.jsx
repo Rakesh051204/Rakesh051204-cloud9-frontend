@@ -1,3 +1,4 @@
+import './mobileFit.js';
 import './tabTitle.js';
 import './quickNotes.js';
 import './userBadge.js';
