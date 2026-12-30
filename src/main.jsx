@@ -1,3 +1,5 @@
+import './authLogos.js';
+import './authPage.js';
 import './mobilePolish.js';
 import './voiceRoute.js';
 import './photoRow.js';
