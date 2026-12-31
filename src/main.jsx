@@ -1,3 +1,5 @@
+import './accountMenu.js';
+import './settingsSkin.js';
 import './openSettings.js';
 import './helpKeys.js';
 import './mobileAlign.js';

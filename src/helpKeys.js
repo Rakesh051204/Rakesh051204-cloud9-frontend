@@ -1,16 +1,18 @@
 const css = document.createElement('style');
 css.textContent = `
-#hk { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; background: rgba(0,0,0,.4); padding: 16px; }
-#hk section { width: 440px; max-width: 100%; max-height: 80vh; overflow-y: auto; box-sizing: border-box; padding: 18px 20px; border-radius: 16px; background: #fdfdfb; color: #13343b; font-size: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
-#hk header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 16px; font-weight: 600; }
-#hk p { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 0; border-bottom: 1px solid #ecece7; }
-#hk kbd { padding: 2px 8px; border-radius: 6px; background: #f0f0eb; font: 12px monospace; white-space: nowrap; }
-#hk details { padding: 10px 0; border-bottom: 1px solid #ecece7; }
+#hk { position: fixed; inset: 0; z-index: 10005; display: grid; place-items: center; background: rgba(0,0,0,.45); padding: 16px; }
+#hk section { width: 480px; max-width: 100%; max-height: 80vh; overflow-y: auto; box-sizing: border-box; padding: 20px 24px; border-radius: 18px; background: #fff; color: #13343b; font-size: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+#hk header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 18px; font-weight: 600; }
+#hk h4 { margin: 16px 0 2px; font-size: 11px; font-weight: 600; letter-spacing: .08em; color: #8a979a; }
+#hk p { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; padding: 10px 0; border-bottom: 1px solid #dddcd8; }
+#hk p b { display: flex; gap: 6px; }
+#hk kbd { min-width: 16px; padding: 3px 8px; border-radius: 7px; background: #e5e5e2; text-align: center; font: 12px system-ui, sans-serif; white-space: nowrap; }
+#hk details { padding: 12px 0; border-bottom: 1px solid #dddcd8; }
 #hk summary { cursor: pointer; font-weight: 500; }
-#hk button { border: 0; background: none; color: inherit; font-size: 20px; cursor: pointer; }`;
+#hk button { border: 0; background: none; color: inherit; font-size: 22px; cursor: pointer; }`;
 document.head.appendChild(css);
 
-const KEYS = [['Show shortcuts', 'Ctrl /'], ['New chat', 'Ctrl Shift O'], ['Type a message', '/'], ['Quick notes', 'Ctrl Shift E'], ['Help centre', 'Ctrl Shift H'], ['Full screen', 'Ctrl Shift F'], ['Close this box', 'Esc']];
+const KEYS = [['CHAT', [['New chat', 'Ctrl Shift O'], ['Type a message', '/'], ['Quick notes', 'Ctrl Shift E']]], ['INTERFACE', [['Show shortcuts', 'Ctrl /'], ['Settings', 'Ctrl ,'], ['Help centre', 'Ctrl Shift H'], ['Full screen', 'Ctrl Shift F'], ['Close this box', 'Esc']]]];
 const HELP = [['How do I start a new chat?', 'Press New chat in the menu, or Ctrl Shift O.'], ['How do I attach a file?', 'Press + in the message box and pick your file.'], ['How do I talk instead of typing?', 'Press the microphone in the message box and allow access.'], ['Where are my old chats?', 'They are listed in the menu. Sign in to keep them.'], ['Something is not working', 'Refresh the page. On a phone, close the app fully and open it again.']];
 const close = () => document.getElementById('hk')?.remove();
 const show = (title, body) => {
@@ -22,7 +24,7 @@ const show = (title, body) => {
   box.onclick = (e) => { if (e.target === box || e.target.tagName === 'BUTTON') close(); };
   document.body.appendChild(box);
 };
-const shortcuts = () => show('Keyboard shortcuts', KEYS.map(([a, k]) => `<p><span>${a}</span><kbd>${k}</kbd></p>`).join(''));
+const shortcuts = () => show('Keyboard shortcuts', KEYS.map(([group, list]) => `<h4>${group}</h4>` + list.map(([a, k]) => `<p><span>${a}</span><b>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}</b></p>`).join('')).join(''));
 const help = () => show('Help centre', HELP.map(([q, a]) => `<details><summary>${q}</summary><div>${a}</div></details>`).join(''));
 const newChat = () => [...document.querySelectorAll('aside button, aside a')].find((e) => e.textContent.trim().toLowerCase() === 'new chat')?.click();
 
