@@ -1,3 +1,4 @@
+import './mobileAlign.js';
 import './mobileMenu.js';
 import './orbit.js';
 import './mobileFit.js';
