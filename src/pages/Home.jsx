@@ -1,3 +1,4 @@
+import StoicFace from '../components/StoicFace.jsx';
 import SideCanvas from '../components/SideCanvas';
 import IncognitoHat from '../components/IncognitoHat.jsx';
 import confirmDeleteChat from '../components/ConfirmDeleteModal.jsx';

@@ -293,7 +293,7 @@ function LiveInsight({ list, sources, elapsed }) {
   if (!q) return null;
   const all = (Array.isArray(sources) && sources.length ? sources : list.flatMap((x) => x.sources || []));
   const sites = [...new Set(all.map(domainOf).filter(Boolean))];
-  const words = q.split(/\s+/).filter((w) => w.length > 1 && !STOP.test(w)).slice(0, 6);
+  const words = (q ? [q] : []);
   const intent = (INTENTS.find(([re]) => re.test(q)) || [null, "Gathering facts"])[1];
   const pop = (k) => ({ animation: "pxCardIn .4s ease both", animationDelay: (k * 0.25) + "s" });
   return (

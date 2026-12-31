@@ -1,289 +1,128 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const CSS = `
-.sf{display:inline-block;flex:0 0 auto;vertical-align:middle;overflow:visible;cursor:pointer}
-.sf *{transform-box:fill-box;transform-origin:center}
-.sf-eye{animation:sfBlink 4.2s infinite}
-@keyframes sfBlink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
-.sf-think .sf-body{animation:sfBob 2.6s ease-in-out infinite}
-@keyframes sfBob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-1.5px) rotate(-4deg)}}
-.sf-happy .sf-body{animation:sfJoy 1s ease-in-out infinite}
-@keyframes sfJoy{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2.5px) scale(1.04)}}
-.sfa-hop .sf-body{animation:sfHop .6s ease-out}
-@keyframes sfHop{0%{transform:translateY(0) scale(1,1)}30%{transform:translateY(-6px) scale(.96,1.06)}60%{transform:translateY(0) scale(1.06,.94)}100%{transform:translateY(0) scale(1,1)}}
-.sfa-wow .sf-body{animation:sfWow .5s ease-out}
-@keyframes sfWow{0%{transform:scale(1)}35%{transform:scale(1.1)}100%{transform:scale(1)}}
-.sfa-sleep .sf-body{animation:sfSnore 3s ease-in-out infinite}
-@keyframes sfSnore{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
-.sf-search .sf-pupils{animation:sfScan 1.6s ease-in-out infinite}
-@keyframes sfScan{0%,100%{transform:translateX(-3px)}50%{transform:translateX(3px)}}
-.sf-code .sf-pupils{animation:sfType .45s steps(2) infinite}
-@keyframes sfType{0%{transform:translate(-1px,3px)}100%{transform:translate(2px,3px)}}
-.sf-talk .sf-talkmouth{animation:sfTalk .4s ease-in-out infinite}
-@keyframes sfTalk{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
-.sf-tick{animation:sfTick 1.4s ease-in-out infinite}
-.sf-tick2{animation-delay:.35s}
-@keyframes sfTick{0%,100%{opacity:.15}50%{opacity:1}}
-.sf-z{animation:sfZ 2.4s ease-in-out infinite}
-.sf-z2{animation-delay:1.1s}
-.sf-orbit{animation:sfOrbit 6s linear infinite}
-@keyframes sfOrbit{to{transform:rotate(360deg)}}
-.sf-chip{animation:sfChip 1.2s ease-in-out infinite}
-.sf-chip2{animation-delay:.4s}
-@keyframes sfChip{0%,100%{opacity:.3}50%{opacity:1}}
-.sf-tap{animation:sfTap .7s ease-in-out infinite}
-@keyframes sfTap{0%,100%{transform:translate(0,0)}50%{transform:translate(3px,-4px)}}
-.sf-brain{animation:sfThrob 1.6s ease-in-out infinite}
-@keyframes sfThrob{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
-.sf-spin{animation:sfSpin 3s linear infinite}
-@keyframes sfSpin{to{transform:rotate(360deg)}}
-.sf-bar{animation:sfBar 1s ease-in-out infinite}
-.sf-bar2{animation-delay:.3s}
-.sf-bar3{animation-delay:.6s}
-@keyframes sfBar{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
-@keyframes sfZ{0%{opacity:0;transform:translate(0,6px)}50%{opacity:1}100%{opacity:0;transform:translate(5px,-7px)}}
-`;
+.sfc { position: relative; display: inline-block; flex-shrink: 0; line-height: 0; }
+.sfc svg { overflow: visible; }
+.sfc .head { transition: transform .5s ease; }
+.sfc .eyes { transform-origin: 24px 22px; animation: sfcBlink 4.5s infinite; }
+.sfc .hand { transform-origin: 39px 44px; animation: sfcHand 2.6s ease-in-out both; }
+.sfc .edit { position: absolute; left: 75%; bottom: -4px; display: none; white-space: nowrap; line-height: 1; padding: 6px 10px; border-radius: 99px; border: 1px solid #444; background: #222; color: #eee; font-size: 12px; cursor: pointer; z-index: 5; }
+.sfc:hover .edit { display: block; }
+.sfc .menu { position: absolute; top: 105%; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid #444; background: #222; z-index: 20; }
+.sfc .menu button { line-height: 1; padding: 7px 10px; border-radius: 8px; border: 0; background: #333; color: #eee; font-size: 12px; cursor: pointer; }
+@keyframes sfcBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes sfcHand { 0%, 100% { opacity: 0; transform: translateY(6px); } 15%, 85% { opacity: 1; transform: translateY(0); } 40% { transform: rotate(-16deg); } 60% { transform: rotate(14deg); } }`;
 
-const INK = '#1a1a19';
-const SKIN = '#e9e7e2';
-const TEAL = '#5eead4';
-const DTEAL = '#0f766e';
-const BRAIN = (
-  <g className="sf-brain">
-    <path d="M20 5 C13 5 11 -3 18 -5 C19 -12 28 -13 32 -8 C36 -13 45 -12 46 -5 C53 -3 51 5 44 5 C41 9 35 9 32 7 C29 9 23 9 20 5 Z" fill="#f9a8d4" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />
-    <path d="M32 -8 V7" stroke={INK} strokeWidth="1.2" fill="none" />
-    <g stroke={DTEAL} strokeWidth="1.3" strokeLinecap="round" fill="none">
-      <path d="M22 0 H28 M22 0 V-4 M25 -8 V-4 H28" />
-      <path d="M42 0 H36 M42 0 V-4 M39 -9 V-4 H36" />
-    </g>
-    <g fill={TEAL} stroke={DTEAL} strokeWidth="0.8">
-      <circle className="sf-chip" cx="22" cy="-4" r="1.3" />
-      <circle className="sf-chip sf-chip2" cx="25" cy="-8" r="1.3" />
-      <circle className="sf-chip" cx="42" cy="-4" r="1.3" />
-      <circle className="sf-chip sf-chip2" cx="39" cy="-9" r="1.3" />
-    </g>
-    <rect x="28.5" y="-5" width="7" height="6" rx="1.2" fill={TEAL} stroke={INK} strokeWidth="1.2" />
-    <path d="M30 -6.5 V-5 M32 -6.5 V-5 M34 -6.5 V-5 M30 1 V2.5 M32 1 V2.5 M34 1 V2.5" stroke={INK} strokeWidth="0.9" strokeLinecap="round" />
-    <circle className="sf-chip" cx="32" cy="-2" r="1.2" fill="#ffffff" />
-  </g>
-);
-const MIND = (
-  <g>
-    <g className="sf-spin">
-      <circle cx="5" cy="-8" r="3.6" fill="none" stroke={DTEAL} strokeWidth="2.4" strokeDasharray="2 1.7" />
-      <circle cx="5" cy="-8" r="1.2" fill={DTEAL} />
-    </g>
-    <g className="sf-chip">
-      <circle cx="59" cy="-9" r="3.4" fill="#fbbf24" stroke={INK} strokeWidth="1.2" />
-      <rect x="57.3" y="-5.8" width="3.4" height="2.2" rx="0.6" fill={INK} />
-    </g>
-    <text className="sf-tick" x="0" y="-17" fontSize="6.5" fontWeight="700" fontFamily="monospace" fill={DTEAL}>{'</>'}</text>
-    <text className="sf-tick sf-tick2" x="53" y="-18" fontSize="8" fontWeight="700" fontFamily="sans-serif" fill="#a78bfa">?</text>
-    <text className="sf-tick" x="45" y="-14" fontSize="7" fontWeight="700" fontFamily="sans-serif" fill="#f472b6">{'\u2211'}</text>
-    <g fill={TEAL} stroke={DTEAL} strokeWidth="0.5">
-      <rect className="sf-bar" x="24" y="2" width="2" height="4" />
-      <rect className="sf-bar sf-bar2" x="28" y="2" width="2" height="4" />
-      <rect className="sf-bar sf-bar3" x="34" y="2" width="2" height="4" />
-      <rect className="sf-bar sf-bar2" x="38" y="2" width="2" height="4" />
-    </g>
-  </g>
-);
-const ORBIT = (
-  <g className="sf-orbit">
-    <circle cx="32" cy="33" r="31" fill="none" />
-    <circle cx="32" cy="2" r="1.8" fill={TEAL} />
-    <circle cx="63" cy="33" r="1.4" fill="#a78bfa" />
-    <circle cx="32" cy="64" r="1.8" fill="#fbbf24" />
-    <circle cx="1" cy="33" r="1.4" fill={TEAL} />
-  </g>
-);
-const BITS = (
-  <g fill={TEAL} fontFamily="monospace" fontWeight="700" fontSize="7">
-    <text className="sf-tick" x="0" y="12">01</text>
-    <text className="sf-tick sf-tick2" x="50" y="62">10</text>
-    <text className="sf-tick" x="53" y="14">11</text>
-  </g>
-);
-const TAPHAND = (
-  <g className="sf-tap">
-    <rect x="1" y="17" width="13" height="9" rx="4.5" fill={SKIN} stroke={INK} strokeWidth="2.6" />
-    <path d="M8 19 V24 M11 19 V24" stroke={INK} strokeWidth="2" strokeLinecap="round" />
-  </g>
-);
+const HATS = {
+  Crown: <path d="M28 8l1-9 5 5 4-7 3 8 6-3-4 10z" />,
+  Cap: <path d="M27 7q3-11 13-7 6 3 5 11l9 3q-3 4-10 1z" />,
+  Beret: <path d="M25 7q4-11 18-6 9 5 3 11-10-2-21-5zM37-1l2-4" />,
+  None: null,
+};
+const readHat = () => { try { return localStorage.getItem('stoic_hat') || 'Crown'; } catch { return 'Crown'; } };
 
-export function FaceArt({ mood, act, hover, size, svgRef, pupRef, onClick, onEnter, onLeave }) {
-  const think = mood === 'think';
-  const calm = mood === 'smile' || mood === 'talk';
-  const wow = calm && act === 'wow';
-  const yawn = calm && act === 'yawn';
-  const sleep = calm && act === 'sleep';
-  const winkR = calm && act === 'wink';
-  const happy = mood === 'happy';
-  const joy = happy || (calm && hover && !wow && !yawn && !sleep);
-  const closed = yawn || sleep;
-  const ticks = think || happy || wow;
-  const cheeks = calm || happy;
-  const pupilStyle = think ? { transform: 'translate(2px,-3px)' } : undefined;
-  let mouth;
-  if (yawn) mouth = <ellipse cx="32" cy="47" rx="5" ry="7" fill={INK} />;
-  else if (wow) mouth = <ellipse cx="32" cy="47" rx="4.2" ry="5.6" fill={INK} />;
-  else if (sleep) mouth = <path d="M26 47 Q32 50 38 47" stroke={INK} strokeWidth="3" strokeLinecap="round" fill="none" />;
-  else if (mood === 'talk' && !hover) mouth = <ellipse className="sf-talkmouth" cx="32" cy="46" rx="6" ry="5" fill={INK} />;
-  else if (mood === 'search') mouth = <circle cx="32" cy="47" r="3.2" fill="none" stroke={INK} strokeWidth="3" />;
-  else if (think) mouth = <path d="M22 47 L33 46" stroke={INK} strokeWidth="3.2" strokeLinecap="round" fill="none" />;
-  else if (mood === 'code') mouth = <path d="M26 46 Q32 49 38 46" stroke={INK} strokeWidth="3.2" strokeLinecap="round" fill="none" />;
-  else if (joy) mouth = <path d="M21 44 Q32 57 43 44" stroke={INK} strokeWidth="3.5" strokeLinecap="round" fill="none" />;
-  else mouth = <path d="M23 45 Q32 53 41 45" stroke={INK} strokeWidth="3.5" strokeLinecap="round" fill="none" />;
-  const arcs = (d1, d2) => (
-    <g stroke={INK} strokeWidth="3" strokeLinecap="round" fill="none"><path d={d1} /><path d={d2} /></g>
-  );
-  let eyes;
-  if (closed) eyes = arcs('M17 31 Q22 36 27 31', 'M37 31 Q42 36 47 31');
-  else if (happy) eyes = arcs('M17 33 Q22 26 27 33', 'M37 33 Q42 26 47 33');
-  else eyes = (
-    <g>
-      <g ref={pupRef} className="sf-pupils" style={pupilStyle} fill={INK}>
-        <circle className="sf-eye" cx="22" cy="31" r={wow ? 2.3 : 3.4} />
-        {winkR ? null : <circle className="sf-eye" cx="42" cy="31" r={wow ? 2.3 : 3.4} />}
-      </g>
-      {winkR ? <g stroke={INK} strokeWidth="3" strokeLinecap="round" fill="none"><path d="M37 32 Q42 26 47 32" /></g> : null}
-    </g>
-  );
-  return (
-    <svg ref={svgRef} className={'sf sf-' + mood + (act ? ' sfa-' + act : '')} width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="Stoic" onClick={onClick} onMouseEnter={onEnter} onMouseLeave={onLeave}>
-      {ticks ? (
-        <g stroke={SKIN} strokeWidth="3" strokeLinecap="round">
-          <line className="sf-tick" x1="50" y1="8" x2="54" y2="4" />
-          <line className="sf-tick sf-tick2" x1="57" y1="14" x2="61" y2="12" />
-        </g>
-      ) : null}
-      {sleep ? (
-        <g fill={SKIN} fontFamily="sans-serif" fontWeight="700">
-          <text className="sf-z" x="50" y="14" fontSize="12">z</text>
-          <text className="sf-z sf-z2" x="56" y="7" fontSize="9">z</text>
-        </g>
-      ) : null}
-      {think ? ORBIT : null}{think ? BITS : null}<g className="sf-body">{think ? BRAIN : null}{think ? MIND : null}
-        <rect x="4" y="6" width="56" height="55" rx="22" fill={SKIN} />
-        {cheeks ? <g fill="#f2a7a0" opacity={joy ? 1 : 0.7}><circle cx="12" cy="44" r="4" /><circle cx="52" cy="44" r="4" /></g> : null}
-        {think ? (
-          <g stroke={INK} strokeWidth="3" strokeLinecap="round" fill="none">
-            <path d="M13 15 Q21 8 29 14" />
-            <path d="M36 17 L50 17" />
-          </g>
-        ) : null}
-        {wow ? (
-          <g stroke={INK} strokeWidth="3" strokeLinecap="round" fill="none">
-            <path d="M13 14 Q21 8 29 13" />
-            <path d="M35 13 Q43 8 51 14" />
-          </g>
-        ) : null}
-        <g fill="#ffffff" stroke={INK} strokeWidth="3.5">
-          <circle cx="22" cy="31" r="9.5" />
-          <circle cx="42" cy="31" r="9.5" />
-        </g>
-        <path d="M31.5 30 L32.5 30" stroke={INK} strokeWidth="3.5" strokeLinecap="round" />
-        {eyes}
-        {mouth}{think ? TAPHAND : null}
-        {think ? (
-          <g>
-            <rect x="31" y="47" width="23" height="14" rx="7" fill={SKIN} stroke={INK} strokeWidth="3" />
-            <path d="M39 49 V55 M45 49 V55" stroke={INK} strokeWidth="2.5" strokeLinecap="round" />
-          </g>
-        ) : null}
-      </g>
-    </svg>
-  );
+const ACT_CSS = `
+.fa-find { animation: faFind 1.2s ease-in-out infinite alternate; }
+.fa-glow { animation: faGlow .8s ease-in-out infinite alternate; }
+.fa-rub { animation: faRub .5s ease-in-out infinite alternate; }
+.fa-hit { transform-origin: 44px 46px; animation: faHit .45s ease-in infinite alternate; }
+.fa-tapL { animation: faTap .22s ease-in-out infinite alternate; }
+.fa-tapR { animation: faTap .22s .11s ease-in-out infinite alternate; }
+.fa-wave { transform-origin: 41px 45px; animation: faWave .5s ease-in-out infinite alternate; }
+@keyframes faFind { from { transform: translate(-12px, 0); } to { transform: translate(2px, -5px); } }
+@keyframes faGlow { from { opacity: .35; } to { opacity: 1; } }
+@keyframes faRub { from { transform: translateX(-3px); } to { transform: translateX(3px); } }
+@keyframes faHit { from { transform: rotate(25deg); } to { transform: rotate(-35deg); } }
+@keyframes faTap { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+@keyframes faWave { from { transform: rotate(-20deg); } to { transform: rotate(18deg); } }`;
+
+const Palm = ({ x, y }) => <g transform={`translate(${x} ${y})`} fill="#fff" strokeWidth="1.8"><circle r="4.8" /><path d="M-1.5-4v3M2-4v3" fill="none" strokeWidth="1.2" /></g>;
+
+function FaceAct({ mood, turn }) {
+  const css = `
+  .fx-sip { transform-origin: 38px 40px; animation: fxSip 3s ease-in-out infinite; }
+  .fx-brick { animation: fxBrick 2.4s ease-out infinite both; }
+  @keyframes fxSip { 0%, 15%, 100% { transform: translate(0, 0); } 45%, 70% { transform: translate(-12px, -1px) rotate(-28deg); } }
+  @keyframes fxBrick { 0% { opacity: 0; transform: translateY(-10px); } 25%, 90% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }`;
+  const coffee = <g className="fx-sip" strokeWidth="1.8"><path d="M32 36h11v8q0 3-3 3h-5q-3 0-3-3zM43 38q5 1 0 6" fill="#1e88ff" /><path className="fa-glow" d="M35 33q-2-2 0-4M40 33q-2-2 0-4" fill="none" /><Palm x={43} y={45} /></g>;
+  const bricks = <g strokeWidth="1.4" fill="#e8703a">
+    {[[2, 43], [13, 43], [7.5, 37]].map(([x, y], i) => <rect key={i} className="fx-brick" style={{ animationDelay: i * 0.45 + 's' }} x={x} y={y} width="11" height="6" rx="1" />)}
+    <g className="fa-hit"><path d="M44 46L34 35" stroke="#8d5a2b" strokeWidth="3.5" /><path d="M28 36l8-8 5 5-8 8z" fill="#9aa4b2" /><Palm x={43} y={45} /></g>
+  </g>;
+  let art = null;
+  if (mood === 'code') art = bricks;
+  else if (mood === 'search') art = <g className="fa-find"><circle cx="35" cy="38" r="6" fill="#fff" stroke="#1e88ff" strokeWidth="3" /><path d="M39.5 42.5l5 5" stroke="#1e88ff" strokeWidth="3.5" /></g>;
+  else if (mood === 'think') art = turn % 2 ? <g className="fa-rub"><Palm x={24} y={44} /></g> : coffee;
+  else if (mood === 'talk') art = <g strokeWidth="1.8"><rect x="8" y="42" width="32" height="8" rx="2.5" fill="#1e88ff" /><g className="fa-tapL"><Palm x={15} y={41} /></g><g className="fa-tapR"><Palm x={33} y={41} /></g></g>;
+  else art = [coffee, <g className="fa-wave"><Palm x={42} y={36} /></g>, bricks][turn % 3];
+  return <><style>{css}</style>{art}</>;
 }
-
 export default function StoicFace({ mood = 'smile', size = 22, look = true }) {
-  const svgRef = useRef(null);
-  const pupRef = useRef(null);
-  const [act, setAct] = useState('');
-  const [hover, setHover] = useState(false);
-  const actRef = useRef('');
-  const lastMove = useRef(Date.now());
-  const lock = useRef(0);
-  const timers = useRef([]);
-  const calm = mood === 'smile' || mood === 'talk';
-  const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.current.push(t); return t; };
-  const doAct = (a, ms) => { actRef.current = a; setAct(a); if (ms) later(() => { if (actRef.current === a) { actRef.current = ''; setAct(''); } }, ms); };
+  const box = useRef(null);
+  const [eye, setEye] = useState({ x: 0, y: 0 });
+  const [turn, setTurn] = useState(0);
+  const [hat, setHat] = useState(readHat);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (typeof document === 'undefined' || document.getElementById('sf-css')) return;
-    const s = document.createElement('style');
-    s.id = 'sf-css';
-    s.textContent = CSS;
-    document.head.appendChild(s);
+    if (!document.getElementById('sf-clean-css')) {
+      const s = document.createElement('style');
+      s.id = 'sf-clean-css';
+      s.textContent = CSS;
+      document.head.appendChild(s);
+    }
+    const t = setInterval(() => setTurn((n) => n + 1), 3000);
+    const changed = (e) => setHat(e.detail);
+    window.addEventListener('stoic-hat', changed);
+    const nodes = [document.documentElement, document.body, document.getElementById('root')].filter(Boolean);
+    const keep = () => {
+      const flipped = nodes.some((n) => getComputedStyle(n).filter.includes('invert'));
+      if (box.current) box.current.style.filter = flipped ? 'invert(1) hue-rotate(180deg)' : 'none';
+    };
+    keep();
+    const watch = new MutationObserver(() => setTimeout(keep, 50));
+    nodes.forEach((n) => watch.observe(n, { attributes: true }));
+    return () => { clearInterval(t); window.removeEventListener('stoic-hat', changed); watch.disconnect(); };
   }, []);
 
   useEffect(() => {
-    if (!look || typeof window === 'undefined') return undefined;
-    let raf = 0;
-    let px = 0;
-    let py = 0;
-    const apply = () => {
-      raf = 0;
-      const el = svgRef.current;
-      const pu = pupRef.current;
-      if (!el || !pu || !calm || actRef.current === 'sleep' || Date.now() < lock.current) return;
-      const r = el.getBoundingClientRect();
-      const dx = px - (r.left + r.width / 2);
-      const dy = py - (r.top + r.height / 2);
-      const d = Math.sqrt(dx * dx + dy * dy) || 1;
-      const k = Math.min(1, d / 220);
-      pu.style.transform = 'translate(' + ((dx / d) * 3.4 * k).toFixed(2) + 'px,' + ((dy / d) * 2.8 * k).toFixed(2) + 'px)';
-    };
+    if (!look) return undefined;
     const move = (e) => {
-      px = e.clientX;
-      py = e.clientY;
-      lastMove.current = Date.now();
-      if (actRef.current === 'sleep') doAct('wow', 900);
-      if (!raf) raf = requestAnimationFrame(apply);
-    };
-    const key = () => {
-      lastMove.current = Date.now();
-      lock.current = Date.now() + 700;
-      if (pupRef.current && calm) pupRef.current.style.transform = 'translate(0px,3.2px)';
+      if (!box.current) return;
+      const r = box.current.getBoundingClientRect();
+      const x = e.clientX - (r.left + r.width / 2);
+      const y = e.clientY - (r.top + r.height / 2);
+      const d = Math.max(Math.hypot(x, y), 120);
+      setEye({ x: (x / d) * 2.5, y: (y / d) * 2 });
     };
     window.addEventListener('mousemove', move, { passive: true });
-    window.addEventListener('keydown', key, { passive: true });
-    return () => {
-      window.removeEventListener('mousemove', move);
-      window.removeEventListener('keydown', key);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, [look, calm]);
+    return () => window.removeEventListener('mousemove', move);
+  }, [look]);
 
-  useEffect(() => {
-    if (!calm) { actRef.current = ''; setAct(''); return undefined; }
-    let t = 0;
-    const loop = () => {
-      t = setTimeout(() => {
-        const idle = Date.now() - lastMove.current;
-        let a;
-        if (idle > 45000) a = 'sleep';
-        else if (idle > 20000) a = Math.random() < 0.5 ? 'yawn' : 'hop';
-        else { const r = Math.random(); a = r < 0.45 ? 'wink' : r < 0.75 ? 'hop' : 'wow'; }
-        if (actRef.current !== 'sleep' || a === 'sleep') doAct(a, a === 'sleep' ? 0 : a === 'yawn' ? 1400 : a === 'hop' ? 700 : a === 'wow' ? 900 : 450);
-        loop();
-      }, 4000 + Math.random() * 5000);
-    };
-    loop();
-    return () => { clearTimeout(t); timers.current.forEach(clearTimeout); timers.current = []; };
-  }, [calm]);
+  const pick = (name) => (e) => {
+    e.stopPropagation();
+    try { localStorage.setItem('stoic_hat', name); } catch {}
+    window.dispatchEvent(new CustomEvent('stoic-hat', { detail: name }));
+    setOpen(false);
+  };
+  const big = size < 20 ? size : Math.max(32, size);
+  const busy = mood === 'think' || mood === 'search' || mood === 'code';
+  const sway = busy ? (turn % 2 ? 3 : -3) : eye.x;
+  const showHand = big >= 30 && (busy || turn % 3 === 1);
 
   return (
-    <FaceArt
-      mood={mood}
-      act={act}
-      hover={hover}
-      size={size}
-      svgRef={svgRef}
-      pupRef={pupRef}
-      onClick={() => doAct('wow', 900)}
-      onEnter={() => setHover(true)}
-      onLeave={() => setHover(false)}
-    />
+    <span ref={box} className="sfc" style={{ width: big, height: big }}>
+      <svg width={big} height={big} viewBox="0 0 48 48" fill="none" stroke="#111" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="24" cy="24" r="22.5" fill="#d6eaff" stroke="#1e88ff" strokeWidth="2.5" />
+        <g className="head" style={{ transform: `translate(${sway}px, ${eye.y}px)` }}>
+          <path d="M11 17q4-4 9 0M27 16q5-4 10 0" />
+          <g className="eyes" fill="#111" stroke="none"><circle cx="17" cy="22" r="2.6" /><circle cx="31" cy="21" r="2.6" /></g>
+          <path d="M26 22c-6 2-4 6 0 7s2 6-5 5" />
+          <path d="M19 40q5 2.5 10-1" />
+        </g>
+        {big >= 30 && <><style>{ACT_CSS}</style><FaceAct mood={mood} turn={turn} /></>}
+      </svg>
+      {open && <span className="menu">{Object.keys(HATS).map((name) => <button type="button" key={name} onClick={pick(name)}>{name}</button>)}</span>}
+    </span>
   );
 }

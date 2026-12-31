@@ -146,7 +146,7 @@ export default function BuildActivity({ steps, running, elapsed, onOpen, activeP
   return (
     <div className="ba-wrap">
       <button className={'ba-head' + (open ? '' : ' closed')} onClick={() => setOpen(!open)}>
-        <StoicFace size={22} mood={running ? (['explore', 'image'].indexOf((steps[steps.length - 1] || {}).kind) >= 0 ? 'search' : ((steps[steps.length - 1] || {}).kind === 'edit' ? 'code' : 'think')) : 'smile'} />
+        <StoicFace size={26} mood={running ? 'code' : 'smile'} />
         <span>{running ? 'Working for ' : 'Worked for '}{fmt(elapsed)}</span>
         {parts.length ? <span className="ba-stats">{'· ' + parts.join(' · ')}</span> : null}
         <svg className="car" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M6 9l6 6 6-6" /></svg>
