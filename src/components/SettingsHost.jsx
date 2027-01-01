@@ -235,7 +235,7 @@ function Seg({ value, options, onChange }) {
 }
 function ThemeIcons({ value, onChange }) {
   const o = [['System', Monitor], ['Light', Sun], ['Dark', Moon]];
-  return (<div className="st-ti">{o.map(([n, I]) => (<button key={n} title={n} className={value === n ? 'on' : ''} onClick={() => onChange(n)}><I size={16} /></button>))}</div>);
+  return (<div className="st-cards">{o.map(([n, I]) => (<button key={n} title={n} className={value === n ? 'on' : ''} onClick={() => onChange(n)}><I size={20} />{n}</button>))}</div>);
 }
 function Sel({ value, options, onChange }) {
   const [o, setO] = useState(false);
@@ -418,7 +418,7 @@ export default function SettingsHost() {
     const onClick = (e) => {
       if (window.__stoicPass) return;
       if (e.target.closest('[data-stoic-menu]')) return;
-      if (e.clientX < 190 && e.clientY > window.innerHeight - 70 && !e.target.closest('input,textarea')) {
+      if (false) {
         e.stopPropagation(); e.preventDefault();
         acct.current = e.target;
         setOut(!!findAcct());
@@ -431,6 +431,7 @@ export default function SettingsHost() {
       if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); setOpen(true); }
       if (e.key === 'Escape') { setMenu(false); setOpen(false); setLangOpen(false); }
     };
+    window.addEventListener('stoic:language', () => { setOpen(false); setLangOpen(true); });
     document.addEventListener('click', onClick, true);
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('click', onClick, true); document.removeEventListener('keydown', onKey); };
@@ -480,6 +481,7 @@ export default function SettingsHost() {
     const v = pr[r[0]];
     if (r[3] === 'toggle') return <button className={'st-tg ' + (v ? 'on' : '')} onClick={() => setPref(r[0], !v)}><i /></button>;
     if (r[3] === 'seg') return <Seg value={v} options={r[5]} onChange={(x) => setPref(r[0], x)} />;
+    if (r[0] === 'rfont') return <div className="st-cards">{r[5].map((o) => <button key={o} className={v === o ? 'on' : ''} onClick={() => setPref(r[0], o)}><b style={{ fontFamily: RFONTS[o] || 'inherit' }}>Aa</b>{o === 'Match interface' ? 'Default' : o}</button>)}</div>;
     if (r[3] === 'sel') return <Sel value={v} options={r[5]} onChange={(x) => setPref(r[0], x)} />;
     if (r[3] === 'theme') return <ThemeIcons value={v} onChange={(x) => setPref(r[0], x)} />;
     return <input type="time" className="st-in" style={{ width: 130, marginTop: 0 }} value={v} onChange={(e) => setPref(r[0], e.target.value)} />;
@@ -530,7 +532,7 @@ export default function SettingsHost() {
                   const last = i === nav.length - 1 && nav.length > 1;
                   return (
                     <div key={'g' + i} style={{ display: 'contents' }}>
-                      {i > 0 && !last && <div className="st-nsep" />}
+                      {!nq && !last && <div className="st-gl">{['Account', 'Preferences', 'Workspace'][i]}</div>}
                       {last ? <div className="st-nend"><div className="st-nsep" style={{ marginTop: 0 }} />{btns}</div> : btns}
                     </div>
                   );

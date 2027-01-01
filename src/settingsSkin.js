@@ -38,3 +38,18 @@ ${L} .st-ti button.on, ${L} .ca-chip.on { background: #13343b !important; color:
   ${L} .st-body { padding: 16px !important; }
 }`;
 document.head.appendChild(css);
+
+/* CARDS */
+const cards = document.createElement('style');
+cards.textContent = `
+.st-gl { padding: 10px 12px 4px; font-size: 12px; color: #8a979a; }
+.st-cards { display: flex; gap: 10px; flex-shrink: 0; }
+.st-cards button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 92px; height: 70px; border: 1px solid #888; border-radius: 12px; background: none; color: inherit; font-size: 12px; cursor: pointer; }
+.st-cards b { font-size: 20px; font-weight: 500; }
+${L} .st-cards button { background: #fff !important; color: #13343b !important; border: 1px solid #cecec9 !important; }
+.st-cards button.on, ${L} .st-cards button.on { border: 2px solid #2465c0 !important; }
+${L} .st-lang { max-width: 760px !important; padding: 26px 26px 10px !important; }
+${L} .st-lg.on { background: #d6e2f7 !important; }
+${L} .st-lsearch input:focus { border: 2px solid #2465c0 !important; }
+@media (max-width: 700px) { .st-gl { display: none; } .st-cards { gap: 6px; } .st-cards button { width: 62px; } }`;
+document.head.appendChild(cards);

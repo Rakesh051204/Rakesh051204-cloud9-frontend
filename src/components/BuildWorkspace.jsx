@@ -211,6 +211,7 @@ function PreviewLoading() {
 }
 export default function BuildWorkspace({ files, openPath, onSelect, onClose, tab, setTab, steps }) {
   const [full, setFull] = useState(false);
+  const [phone, setPhone] = useState(() => /\b(mobile|android|iphone|ios|phone)\b/i.test([...document.querySelectorAll('[data-role="user"]')].pop()?.textContent || ''));
   const [exp, setExp] = useState({});
   const [hist, setHist] = useState([]);
   const [idx, setIdx] = useState(-1);
@@ -241,6 +242,7 @@ export default function BuildWorkspace({ files, openPath, onSelect, onClose, tab
   const toggle = (p) => setExp((e) => ({ ...e, [p]: !e[p] }));
   const top = Object.values(tree.children).sort((a, b) => (a.file - b.file) || a.name.localeCompare(b.name));
   const prev = (files['__bundle.html'] && files['__bundle.html'].content) || (files['index.html'] && files['index.html'].content);
+  useEffect(() => { if (prev && phone) setTab('preview'); }, [!!prev]);
   const download = () => {
     const entries = Object.keys(files).filter((p) => p.indexOf('__') !== 0 && !(files[p].src && files[p].src.indexOf('data:') !== 0)).map((p) => ({ name: p, data: bytesOf(files[p]) }));
     if (!entries.length) return;
@@ -267,7 +269,8 @@ export default function BuildWorkspace({ files, openPath, onSelect, onClose, tab
       </div>
       {tab === 'terminal' ? <TerminalView steps={steps} /> : tab === 'browser' ? <BuildBrowser files={files} /> : tab === 'preview' ? (
         <div className="ws-view" style={{ flex: 1 }}>
-          {prev ? <iframe className="ws-prev" title="preview" sandbox="allow-scripts" srcDoc={prev + ANCHOR_FIX} /> : <PreviewLoading />}
+          <div className="ws-mode"><button className={phone ? 'on' : ''} onClick={() => setPhone(true)}>Phone</button><button className={phone ? '' : 'on'} onClick={() => setPhone(false)}>Fullscreen</button></div>
+          {prev ? <div className={phone ? 'ws-phone' : 'ws-wide'}><iframe className="ws-prev" title="preview" sandbox="allow-scripts" srcDoc={prev + ANCHOR_FIX} /></div> : <PreviewLoading />}
         </div>
       ) : (
         <div className="ws-body">
