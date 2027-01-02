@@ -1,0 +1,7 @@
+/* sidebar v5: app is colour-inverted, so LIGHT values here show as DARK on screen */
+aside.fixed.left-0 .text-gray-300,
+aside.fixed.left-0 .text-gray-400 { color: #e4e4e2 !important; }
+aside.fixed.left-0 .text-gray-500,
+aside.fixed.left-0 .text-gray-600 { color: #b0b0ae !important; }
+aside.fixed.left-0 [class*="bg-white/[0.06]"] { background: rgba(255,255,255,0.1) !important; }
+aside.fixed.left-0 button:hover { color: #ffffff !important; background: rgba(255,255,255,0.1) !important; }

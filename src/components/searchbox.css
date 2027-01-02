@@ -1,0 +1,36 @@
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400&display=swap');
+html body #search-box{border:1px solid rgba(128,128,128,.35) !important;border-radius:22px !important;box-shadow:0 10px 34px rgba(0,0,0,.09) !important;outline:none !important}
+html body #search-box:not([data-dict]){min-height:112px;justify-content:space-between}
+html body .stoic-centered .stoic-suggest{display:none !important}
+html body .stoic-centered > div{padding-top:22vh}
+html body #search-box:focus-within{border-color:#4b4b4b !important;box-shadow:0 0 0 1px #4b4b4b,0 10px 34px rgba(0,0,0,.09) !important}
+/* STOIC-HEAD2 */
+html body #root:not(#x1):not(#x2) :is(h1, h2, h3, h4, h5, h6),
+html body #root:not(#x1):not(#x2) :is(h1, h2, h3, h4, h5, h6) * {
+  font-size: 18px !important;
+  font-weight: 500 !important;
+  line-height: 1.45 !important;
+  letter-spacing: 0 !important;
+}
+/* STOIC-SOFT */
+#root :is(h1, h2, h3, h4, p, li) { opacity: 0.82 !important; }
+#root li :is(p, li) { opacity: 1 !important; }
+/* STOIC-QUOTE */
+html body #root:not(#x1):not(#x2) .stoic-quote-h.stoic-quote-h {
+  font-family: 'Newsreader', Georgia, 'Times New Roman', serif !important;
+  font-size: clamp(30px, 6vw, 42px) !important;
+  font-weight: 400 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.01em !important;
+  text-align: center !important;
+  opacity: 0.92 !important;
+  margin: 0 0 24px !important;
+}
+/* STOIC-APPFEEL */
+@media (max-width: 700px) {
+  html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  button, a { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+  button:active { transform: scale(0.94); }
+  ::-webkit-scrollbar { display: none; }
+  .stoic-rich { font-size: 16px !important; }
+}

@@ -203,7 +203,7 @@ export default function Scheduled() {
                 </div>
                 <div className="flex items-center gap-1 ml-auto sm:ml-0">
                   <button
-                    onClick={() => alert('⏳ Running task... (simulated)')}
+                    onClick={() => alert('🎲 Running task... (simulated)')}
                     className="p-1.5 rounded-lg hover:bg-surface-hover text-secondary hover:text-primary transition-colors"
                     title="Run now"
                   >

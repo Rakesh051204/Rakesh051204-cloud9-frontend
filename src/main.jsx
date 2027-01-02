@@ -1,24 +1,56 @@
+import './accountMenu.js';
+import './settingsSkin.js';
+import './openSettings.js';
+import './helpKeys.js';
+import './mobileAlign.js';
+import './mobileMenu.js';
+import './orbit.js';
+import './mobileFit.js';
+import './tabTitle.js';
+import './quickNotes.js';
+import './userBadge.js';
+import './authLogos.js';
+import './authPage.js';
+import './mobilePolish.js';
+import './voiceRoute.js';
+import './photoRow.js';
+import './citeIcons.js';
+import './diceLoader.js';
+import './voiceGlow.js';
+// scrollMemory off
+import './whiteEdit.js';
+import './voiceFlag.js';
+import './dailyQuote.js';
+import './whitePanels.js';
+import './voiceActions.js';
+import './headsetListen.js';
+import './headset.css';
+import './hgInvertFix';
+import './sourceTalkGuard';
+import './hourglassGuard';
+import './__fadeFix.css';
+import './lib/sidebarClaudeStyle.css';
+import './lib/speechShim.js';
+import "./components/globalImageZoom.js";
+import "./components/smoothChat.js";
+import "./components/ImageSide.jsx";
+import './storageGuard';
+import ErrorBoundary from './components/ErrorBoundary';
+import './settingsMount.jsx';
+import "./utils/mathRender.js";
+import "./utils/fileStash.js";
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter } from 'react-router-dom';
 import './index.css';
-import Home from './pages/Home';
-import Discover from './pages/Discover';
-import Plugins from './pages/Plugins';
-function App() {
-  return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/discover" element={<Discover />} />
-      <Route path="/plugins" element={<Plugins />} />
-      {/* Add more routes later: /imagine, /research, /apps, etc. */}
-    </Routes>
-  );
-}
+import './stoic-theme.css';
+import './stoic-accent.js';
+import { applyAppearance } from './components/SettingsHost';
+import App from './App';
+
 ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
-  </React.StrictMode>
+  <BrowserRouter>
+    <ErrorBoundary><App /></ErrorBoundary>
+  </BrowserRouter>
 );
+try { applyAppearance(); } catch (e) { }
