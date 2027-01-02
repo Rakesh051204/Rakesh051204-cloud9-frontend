@@ -1,5 +1,0 @@
-// rolling dice drawn over the hourglass icon (svg.stHgW)
-const dice = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='3' y='3' width='18' height='18' rx='5' fill='white' stroke='#f4a9a6' stroke-width='2'/><g fill='#f4a9a6'><circle cx='8' cy='8' r='1.7'/><circle cx='16' cy='8' r='1.7'/><circle cx='12' cy='12' r='1.7'/><circle cx='8' cy='16' r='1.7'/><circle cx='16' cy='16' r='1.7'/></g></svg>";
-const style = document.createElement('style');
-style.textContent = 'svg.stHgW>*{display:none !important}svg.stHgW{background:url("data:image/svg+xml,' + encodeURIComponent(dice).replace(/'/g, '%27') + '") center/contain no-repeat;animation:st-dice .9s linear infinite !important}@keyframes st-dice{0%{transform:rotate(0) scale(1)}50%{transform:rotate(180deg) scale(.8)}100%{transform:rotate(360deg) scale(1)}}';
-document.head.appendChild(style);
