@@ -1,3 +1,4 @@
+import QuietThinking from './QuietThinking.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import BuildActivity from './BuildActivity.jsx';
@@ -125,7 +126,7 @@ export default function BuildMessage({ build, done }) {
   return (
     <div style={{ margin: '8px 0 14px' }}>
       <style>{CSS}</style>
-      {isDone && <BuildActivity steps={b.steps} running={!isDone} elapsed={elapsed} onOpen={open} activePath={wsOpen ? openPath : ''} />}
+      <QuietThinking steps={b.steps} running={!isDone} elapsed={elapsed} />
       <BuildCard build={b} done={isDone}
         onCode={() => { const n = Object.keys(b.files || {}).find((p) => p.indexOf('__') !== 0); open(openPath || n || ''); }}
         onPreview={() => { setTab('preview'); setWsOpen(true); }} />
