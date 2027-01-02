@@ -126,7 +126,7 @@ export default function MessageBubble({
                   {message.build && <BuildMessage key="build-panel" build={message.build} done={!isStreaming} />}
           <></>
           <AnswerCard
-            content={shownContent}
+            content={message.build ? (shownContent || '').replace(/```website\s*\n[\s\S]*?(\n```|$)/g, '') : shownContent}
             sources={message.sources ?? []}
             jobs={message.jobs ?? []}
             followUps={message.followUps ?? []}

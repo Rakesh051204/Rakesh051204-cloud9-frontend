@@ -16,8 +16,14 @@ const CSS = `
 .gc-name small { display: block; font-size: 12.5px; opacity: .6; }
 .gc-seg { display: flex; padding: 3px; border-radius: 99px; background: rgba(255,255,255,.08); }
 .gc-seg button { border: 0; border-radius: 99px; padding: 5px 12px; background: none; color: inherit; font-size: 12.5px; cursor: pointer; }
-.gc-stage { position: relative; display: block; width: 100%; height: 300px; overflow: hidden; border: 0; border-top: 1px solid rgba(255,255,255,.1); padding: 0; background: #101011; cursor: pointer; }
-.gc-stage iframe { width: 200%; height: 200%; border: 0; transform: scale(.5); transform-origin: 0 0; pointer-events: none; background: #fff; }
+.gc-stage { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 420px; overflow: hidden; border: 0; border-top: 1px solid rgba(255,255,255,.1); padding: 10px; box-sizing: border-box; background: #101011; cursor: pointer; }
+.gc-stage iframe { width: 100%; height: 100%; border: 0; transform: none; pointer-events: none; background: #fff; }
+.gc-phone { position: relative; width: 220px; height: 396px; max-height: 100%; display: flex; flex-direction: column; border-radius: 34px; background: #262628; padding: 7px; box-sizing: border-box; box-shadow: 0 18px 44px rgba(0,0,0,.5); }
+.gc-phone iframe { flex: 1; min-height: 0; border-radius: 22px; background: #fff; transform: none; width: 100%; height: 100%; }
+.gc-pbar { height: 18px; background: #fff; border-radius: 22px 22px 0 0; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font: 600 8px system-ui, sans-serif; color: #111; }
+.gc-pbar i { width: 40px; height: 10px; border-radius: 99px; background: #111; display: block; }
+.gc-phome { height: 14px; background: #fff; border-radius: 0 0 22px 22px; display: flex; align-items: center; justify-content: center; }
+.gc-phome i { width: 56px; height: 3px; border-radius: 99px; background: #111; display: block; }
 .gc.on { border: 2px solid #4d8dff; box-shadow: 0 4px 26px rgba(29,92,196,.45); }
 .gs-btn { border: 1px solid rgba(255,255,255,.2); border-radius: 99px; padding: 6px 13px; background: none; color: inherit; font-size: 12.5px; cursor: pointer; }
 .gs-line { list-style: none; margin: 0; padding: 4px 16px 12px; display: grid; gap: 8px; font-size: 13px; }
@@ -84,8 +90,10 @@ function BuildCard({ build, done, onCode, onPreview }) {
   const files = build.files || {};
   const names = Object.keys(files).filter((p) => p.indexOf('__') !== 0);
   if (done && !names.length) return null;
-  const page = done ? pageOf(files) : '';
-  const title = /<title>([^<]{1,60})<\/title>/i.exec(files['index.html']?.content || '')?.[1] || (done ? 'Your build' : 'Building your project');
+  const page = pageOf(files);
+  const showPage = !!page && (done || page.length > 120);
+  const mobile = build.mobile || /\b(mobile|phone|android|ios|iphone|app)\b/i.test(title + ' ' + (build.headline || '') + ' ' + (build.prompt || '')) || /<meta[^>]+name=["']viewport["']/i.test(page || '');
+  const title = build.title || /<title>([^<]{1,60})<\/title>/i.exec(files['index.html']?.content || '')?.[1] || (done ? 'Your build' : 'Building your project');
   const steps = (build.steps || []).filter((s) => s.kind !== 'note').slice(-4);
   const save = () => {
     const a = document.createElement('a');
@@ -118,8 +126,18 @@ function BuildCard({ build, done, onCode, onPreview }) {
           {steps.map((s, n) => <li key={s.id || n} className={n === steps.length - 1 ? 'now' : 'ok'}>{s.label}</li>)}
         </ul>
       )}
-      <button type="button" className="gc-stage" aria-label={page ? 'Open preview' : 'Open code'} onClick={page ? onPreview : onCode}>
-        {page ? <iframe title="Build preview" sandbox="allow-scripts" tabIndex={-1} srcDoc={page} /> : (
+      <button type="button" className="gc-stage" aria-label={showPage ? 'Open preview' : 'Open code'} onClick={showPage ? onPreview : onCode}>
+        {showPage ? (
+          mobile ? (
+            <span className="gc-phone">
+              <span className="gc-pbar"><span>9:41</span><i /><span>5G</span></span>
+              <iframe title="Build preview" sandbox="allow-scripts" tabIndex={-1} srcDoc={page} />
+              <span className="gc-phome"><i /></span>
+            </span>
+          ) : (
+            <iframe title="Build preview" sandbox="allow-scripts" tabIndex={-1} srcDoc={page} />
+          )
+        ) : (
           <span className="gs-print">
             <i className="a" /><i className="b" /><i className="c" /><i className="c" />
             {done ? null : <em />}

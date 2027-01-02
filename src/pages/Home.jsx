@@ -560,31 +560,39 @@ export default function Home({ activeTab, setActiveTab, openSession, onSessionCh
             case 'stock': patchAssistant(msg => ({ ...msg, stock: payload })); break;
             case 'corrected': setMessages((prev) => { const a = prev.slice(); for (let i = a.length - 1; i >= 0; i--) { if (a[i].role === 'user') { a[i] = { ...a[i], content: payload.text || a[i].content }; break; } } return a; }); break;
             case 'token': {
-              const chunk = payload.text || '';
-              pushTok(chunk);
-              patchAssistant(msg => {
-                const content = msg.content || '';
-                const m = content.match(/```website\s*\n([\s\S]*?)(\n```|$)/);
-                if (!m || !m[1].trim()) return msg;
-                const html = m[1];
-                const closed = !!(m[2] && m[2].includes('```'));
-                const b = msg.build || { steps: [], files: {}, t0: Date.now() };
-                return {
-                  ...msg,
-                  build: {
-                    ...b,
-                    steps: closed
-                      ? [{ id: 'plan', label: 'Planning layout', status: 'done' },
-                         { id: 'build', label: 'Writing code', status: 'done' },
-                         { id: 'polish', label: 'Polishing details', status: 'done' }]
-                      : [{ id: 'plan', label: 'Planning layout', status: 'done' },
-                         { id: 'build', label: 'Writing code', status: 'active' }],
-                    files: { ...b.files, '__bundle.html': { content: html, path: '__bundle.html' } },
-                  },
-                };
-              });
-              break;
-            }
+        const chunk = payload.text || '';
+        pushTok(chunk);
+        patchAssistant(msg => {
+          const buf = (msg._buildBuf || '') + chunk;
+          const m = buf.match(/```website\s*\n([\s\S]*?)(\n```|$)/);
+          if (!m || !m[1].trim()) return { ...msg, _buildBuf: buf };
+          const html = m[1];
+          const closed = !!(m[2] && m[2].includes('```'));
+          const tMatch = /<title>([^<]{1,60})<\/title>/i.exec(html);
+          const hMatch = /<h1[^>]*>([^<]{1,80})<\/h1>/i.exec(html);
+          const b = msg.build || { steps: [], files: {}, t0: Date.now() };
+          const title = b.title || (tMatch && tMatch[1].trim()) || (hMatch && hMatch[1].trim()) || 'Mobile App';
+          const mobile = b.mobile != null ? b.mobile : (/<meta[^>]+name=["']viewport["']/i.test(html) || /\b(mobile|phone|android|ios|iphone|app)\b/i.test(title + ' ' + buf.slice(0, 200)));
+          const steps = [
+            { id: 'plan', label: 'Planning layout', status: 'done' },
+            { id: 'build', label: 'Writing code', status: closed ? 'done' : 'active' },
+          ];
+          if (closed) steps.push({ id: 'polish', label: 'Polishing details', status: 'done' });
+          return {
+            ...msg,
+            _buildBuf: buf,
+            build: {
+              ...b,
+              title,
+              headline: b.headline || (hMatch && hMatch[1].trim()) || '',
+              mobile,
+              steps,
+              files: { ...b.files, '__bundle.html': { content: html, path: '__bundle.html' } },
+            },
+          };
+        });
+        break;
+      }
             case 'build_update':
               patchAssistant(msg => { const b = msg.build; if (!b) return msg; return { ...msg, build: { ...b, steps: b.steps.map(s => (s.id === payload.id ? { ...s, ...payload.patch } : s)) } }; });
               break;
