@@ -45,6 +45,41 @@ function pageOf(files) {
   return html;
 }
 
+function fillBox(text) {
+  const ta = [...document.querySelectorAll('textarea')].pop();
+  if (ta) {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, text);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    ta.focus();
+    return;
+  }
+  const ed = [...document.querySelectorAll('[contenteditable="true"]')].pop();
+  if (ed) {
+    ed.textContent = text;
+    ed.dispatchEvent(new InputEvent('input', { bubbles: true, data: text }));
+    ed.focus();
+  }
+}
+
+const CHIP_CSS = `
+.gc-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px 12px; }
+.gc-chips button { border: 1px solid rgba(127,127,127,.35); border-radius: 99px; padding: 8px 14px; background: none; color: inherit; font-size: 13px; cursor: pointer; }
+.gc-chips button:hover { background: rgba(127,127,127,.12); }
+`;
+
+const CHIPS = ['Make it look like Gemini', 'Add a settings screen', 'Switch to dark mode'];
+
+function BuildChips({ files, onFill }) {
+  const n = Object.keys(files || {}).filter((p) => p.indexOf('__') !== 0).length;
+  if (!n) return null;
+  return (
+    <div className="gc-chips">
+      <style>{CHIP_CSS}</style>
+      {CHIPS.map((x) => <button key={x} type="button" onClick={() => onFill(x)}>{x}</button>)}
+    </div>
+  );
+}
+
 function BuildCard({ build, done, onCode, onPreview }) {
   const files = build.files || {};
   const names = Object.keys(files).filter((p) => p.indexOf('__') !== 0);
@@ -91,6 +126,7 @@ function BuildCard({ build, done, onCode, onPreview }) {
           </span>
         )}
       </button>
+      {done ? <BuildChips files={files} onFill={fillBox} /> : null}
     </div>
   );
 }

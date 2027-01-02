@@ -14,12 +14,13 @@ const CSS = `
 export default function QuietThinking({ steps, running, elapsed }) {
   const [open, setOpen] = useState(false);
   const list = (steps || []).filter((s) => s.kind !== 'note' && s.label);
+  const active = running && list.length ? list[list.length - 1].label : '';
   return (
     <div className={running ? 'qt on' : 'qt'}>
       <style>{CSS}</style>
       <button type="button" className="qt-top" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <span className="qt-dot" />
-        <span>{running ? 'Thinking' : 'Thought for ' + elapsed + 's'}</span>
+        <span>{running ? (active ? 'Thinking · ' + active : 'Thinking') : 'Thought for ' + elapsed + 's'}</span>
         <small>{open ? 'Hide' : 'Show'}</small>
       </button>
       {open ? <ul>{list.map((s, i) => <li key={s.id || i}>{s.label}</li>)}</ul> : null}
