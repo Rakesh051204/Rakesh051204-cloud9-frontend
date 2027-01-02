@@ -15,7 +15,7 @@ import './mobilePolish.js';
 import './voiceRoute.js';
 import './photoRow.js';
 import './citeIcons.js';
-import './diceLoader.js';
+// removed pink dice loader: import './diceLoader.js';
 import './voiceGlow.js';
 // scrollMemory off
 import './whiteEdit.js';
